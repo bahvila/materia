@@ -1267,7 +1267,7 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function refazerMesmoSimulado() {
-            listaQuestoes.sort(() => Math.random() - 0.5);
+            listaQuestoes = selecionarQuestoesDaProva(listaQuestoes, listaQuestoes.length);
             respostasUsuario = [];
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-prova').classList.add('active');
