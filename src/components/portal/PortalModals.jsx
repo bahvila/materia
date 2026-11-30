@@ -74,13 +74,14 @@ export function SimulationConfigModal() {
     <div className="modal-marrom-padrao">
       <CloseModalButton modalId="modal-config-simulado" style={{ top: 18, right: 18, height: 32, padding: '0 12px' }} />
       <h2 id="titulo-config-modal" style={{ textAlign: 'center', margin: 0, fontSize: 28 }}>Simulado X</h2>
+      <p>Simulados com blocos sorteiam até 20 questões por bloco, em sequência.</p>
       <div className="grid-modos-simulado">
         <div className="card-branco-modo">
           <div>
             <h3>Modo Banca</h3>
             <p style={{ fontSize: 14, fontWeight: 500 }}>Simula as condições reais de um concurso.</p>
             <ul style={{ fontSize: 14, lineHeight: 1.9, paddingLeft: 20 }}>
-              <li id="txt-banca-questoes"><strong>20 Questões</strong> aleatórias</li>
+              <li>Questões aleatórias</li>
               <li id="txt-banca-tempo">Tempo de <strong>60 min</strong></li>
               <li>Gabarito oculto</li>
             </ul>
@@ -90,7 +91,7 @@ export function SimulationConfigModal() {
         <div className="card-branco-modo">
           <div>
             <h3>Personalizado</h3>
-            <label className="modal-field-label" htmlFor="cfg-qtd-questoes">Quantidade de questões</label>
+            <label className="modal-field-label" htmlFor="cfg-qtd-questoes">Quantidade de questões (simulados sem blocos)</label>
             <input className="modal-number-input" type="number" id="cfg-qtd-questoes" defaultValue="10" min="1" max="50" />
             <label className="modal-field-label" htmlFor="cfg-tempo-prova">Tempo de prova (minutos)</label>
             <input className="modal-number-input" type="number" id="cfg-tempo-prova" defaultValue="10" min="0" />

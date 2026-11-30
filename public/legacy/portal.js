@@ -786,7 +786,7 @@ let aguardandoEscolherApostilaParaCupom = false;
             document.getElementById('sim-view-detalhe').classList.add('active');
             document.getElementById('sim-detalhe-titulo').textContent = sim.tituloVisivel || sim.nome;
             document.getElementById('sim-detalhe-descricao').textContent = sim.descricaoVisivel;
-            document.getElementById('sim-detalhe-dados').textContent = `${sim.questoes_banca} questões · ${sim.tempo_banca} min`;
+            document.getElementById('sim-detalhe-dados').textContent = `${sim.questoes_banca} questões no banco · ${sim.tempo_banca} min`;
             const capa = document.getElementById('sim-detalhe-capa');
             capa.hidden = !sim.capaUrl;
             if (sim.capaUrl) capa.src = sim.capaUrl;
@@ -929,11 +929,46 @@ let aguardandoEscolherApostilaParaCupom = false;
                         return;
                     }
                 } catch (error) { mostrarToast('error', error.message, { title: 'Acesso ao simulado' }); return; }
-                document.getElementById('txt-banca-questoes').innerHTML = `<strong>${simuladoAtivoMetadata.questoes_banca || 20} Questões</strong> aleatórias`;
                 document.getElementById('txt-banca-tempo').innerHTML = `Tempo de <strong>${simuladoAtivoMetadata.tempo_banca || 60} min</strong>`;
 
                 abrirModal('modal-config-simulado');
             });
+        }
+
+        function blocoDaQuestao(questao) {
+            return String(questao.bloco ?? '').trim();
+        }
+
+        function sortearQuestoes(questoes, limite) {
+            const sorteadas = [...questoes];
+            const total = Math.min(limite, sorteadas.length);
+            for (let i = 0; i < total; i++) {
+                const j = i + Math.floor(Math.random() * (sorteadas.length - i));
+                [sorteadas[i], sorteadas[j]] = [sorteadas[j], sorteadas[i]];
+            }
+            return sorteadas.slice(0, total);
+        }
+
+        function selecionarQuestoesDaProva(questoes, quantidade) {
+            const blocos = new Map();
+            for (const questao of questoes) {
+                const bloco = blocoDaQuestao(questao);
+                if (!bloco) continue;
+                if (!blocos.has(bloco)) blocos.set(bloco, []);
+                blocos.get(bloco).push(questao);
+            }
+            if (!blocos.size) return sortearQuestoes(questoes, quantidade);
+
+            return [...blocos.keys()]
+                .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+                .flatMap(bloco => sortearQuestoes(blocos.get(bloco), 20));
+        }
+
+        function tituloQuestao(questao, index) {
+            const bloco = blocoDaQuestao(questao);
+            const titulo = `Questão ${index + 1}`;
+            if (!bloco) return titulo;
+            return `${titulo} · ${/^bloco\b/i.test(bloco) ? bloco : `Bloco ${bloco}`}`;
         }
 
         async function iniciarExecucaoSimulado(modo) {
@@ -952,6 +987,7 @@ let aguardandoEscolherApostilaParaCupom = false;
 
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-prova').classList.add('active');
+            document.getElementById('titulo-questao-prova').textContent = '';
             document.getElementById('enunciado-questao-prova').innerText = "Carregando questões do banco de dados Firebase...";
             document.getElementById('lista-alternativas-prova').innerHTML = "";
             respostasUsuario = [];
@@ -973,8 +1009,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                     return;
                 }
 
-                todas.sort(() => Math.random() - 0.5);
-                listaQuestoes = todas.slice(0, Math.min(configSimulado.questoes, todas.length));
+                listaQuestoes = selecionarQuestoesDaProva(todas, configSimulado.questoes);
             } catch (e) {
                 console.error("Erro ao carregar questões:", e);
                 mostrarToast('error', 'Não foi possível carregar as questões do simulado.', { title: 'Erro de conexão' });
@@ -1015,7 +1050,7 @@ let aguardandoEscolherApostilaParaCupom = false;
             desenharPaginacaoTopoProva();
 
             const q = listaQuestoes[index];
-            document.getElementById('titulo-questao-prova').innerText = `Questão ${index + 1}`;
+            document.getElementById('titulo-questao-prova').textContent = tituloQuestao(q, index);
             document.getElementById('enunciado-questao-prova').innerText = q.Enunciado || q.enunciado || "Enunciado indisponível.";
             
             if (!respostasUsuario[index]) {
@@ -1216,10 +1251,11 @@ let aguardandoEscolherApostilaParaCupom = false;
             }).join('');
 
             document.getElementById('revisao-questao-esquerda').innerHTML = `
-                <h2 style="margin:0 0 12px 0; font-size:24px;">Questão ${index + 1}</h2>
+                <h2 style="margin:0 0 12px 0; font-size:24px;"></h2>
                 <p style="font-size:14.5px; line-height:1.6; margin-bottom:20px;">${q.Enunciado || q.enunciado}</p>
                 ${htmlAlternativas}
             `;
+            document.querySelector('#revisao-questao-esquerda h2').textContent = tituloQuestao(q, index);
 
             document.getElementById('revisao-letra-correta').innerText = `Alternativa correta: ${letraCorreta}`;
             document.getElementById('revisao-texto-justificativa').innerText = q.Explicacao || q.Justificativa || q.justificativa || "Gabarito comentado indisponível.";

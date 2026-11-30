@@ -141,7 +141,7 @@ function questionFromRow(row) {
     secao: row.secao || '',
     capitulo: row.capitulo || '',
     modulo: row.modulo || '',
-    bloco: row.bloco || '',
+    bloco: row.bloco ?? row.metadata?.bloco ?? '',
   }
 }
 
