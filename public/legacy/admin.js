@@ -222,7 +222,6 @@
             document.getElementById('adm-sim-capa').value = '';
             document.getElementById('adm-sim-qtd').value = '0';
             document.getElementById('adm-sim-tempo').value = '60';
-            document.getElementById('adm-sim-preco').value = '';
             document.getElementById('adm-sim-status').value = 'rascunho';
             preencherFiltrosQuestoes();
             definirStatus('status-sim');
@@ -251,15 +250,12 @@
                 : [gerarSlug(titulo), crypto.randomUUID().slice(0, 8)].filter(Boolean).join('-');
             if (!titulo || !slug) return mostrarToast('warning', 'Informe o título do simulado.', { title: 'Título obrigatório' });
 
-            const preco = Number(document.getElementById('adm-sim-preco').value.replace(',', '.'));
-            if (!Number.isFinite(preco) || preco < 0) return mostrarToast('warning', 'Informe um preço válido.');
             const row = {
                 tags: [...document.getElementById('adm-sim-tags').selectedOptions].map(option => option.value),
                 titulo,
                 slug,
                 descricao: document.getElementById('adm-sim-desc').value.trim(),
                 imagem_path: document.getElementById('adm-sim-capa').value.trim(),
-                preco_centavos: Math.round(Number(document.getElementById('adm-sim-preco').value.replace(',', '.')) * 100),
                 duracao_minutos: Number(document.getElementById('adm-sim-tempo').value) || 60,
                 status: document.getElementById('adm-sim-status').value,
                 configuracao: { ...configuracaoSimulado, filtros: filtrosSelecionados() },
@@ -303,7 +299,6 @@
             document.getElementById('adm-sim-capa').value = data.imagem_path || '';
             document.getElementById('adm-sim-qtd').value = (data.questoes || []).length;
             document.getElementById('adm-sim-tempo').value = data.duracao_minutos || 60;
-            document.getElementById('adm-sim-preco').value = ((data.preco_centavos || 0) / 100).toFixed(2).replace('.', ',');
             document.getElementById('adm-sim-status').value = data.status || 'rascunho';
             preencherFiltrosQuestoes(data.questoes || [], data.configuracao?.filtros || {});
             document.getElementById('adm-csv-simid').value = data.id;

@@ -7,17 +7,17 @@ Deno.serve(async req => {
   try {
     const user = await userFor(req);
     const { tipo, contentId, plano = 'mensal' } = await req.json();
-    if (!['premium','apostila','simulado'].includes(tipo)) throw new Error('Produto inválido.');
+    if (tipo !== 'premium' && tipo !== 'apostila') throw new Error('Produto inválido.');
     if (tipo === 'premium' && !['mensal', 'semestral'].includes(plano)) throw new Error('Plano inválido.');
     const planSlugs = ['materia-premium', 'materia-premium-semestral'];
-    const table = tipo === 'premium' ? 'plans' : tipo === 'apostila' ? 'apostilas' : 'simulados';
+    const table = tipo === 'premium' ? 'plans' : 'apostilas';
     let query = db.from(table).select('*');
     query = tipo === 'premium' ? query.eq('slug', plano === 'semestral' ? planSlugs[1] : planSlugs[0]).eq('ativo',true) : query.eq('id',contentId).eq('status','publicado');
     const { data: product } = check(await query.single());
     if (!product || !Number.isInteger(product.preco_centavos) || product.preco_centavos <= 0) throw new Error('Este conteúdo ainda não tem preço configurado.');
-    if (tipo !== 'premium') {
-      let access = db.from(tipo === 'apostila' ? 'user_apostilas' : 'user_simulados').select('*').eq('user_id',user.id).eq(tipo === 'apostila' ? 'apostila_id' : 'simulado_id',product.id).is('revoked_at',null);
-      if (tipo === 'apostila') access = access.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+    if (tipo === 'apostila') {
+      const access = db.from('user_apostilas').select('id').eq('user_id',user.id).eq('apostila_id',product.id).is('revoked_at',null)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
       const { data: owned } = check(await access.limit(1));
       if (owned?.length) throw new Error('Você já tem acesso a este conteúdo. Atualize a página.');
     }
@@ -33,7 +33,7 @@ Deno.serve(async req => {
       check(await db.from('payment_customers').upsert({ user_id: user.id, provider: 'stripe', provider_customer_id: customerId }, { onConflict:'user_id,provider' }));
     }
     const { data: order } = check(await db.from('stripe_checkout_orders').insert({ user_id:user.id,tipo,total_centavos:product.preco_centavos,currency:'brl',
-      ...(tipo === 'premium' ? { plan_id:product.id } : tipo === 'apostila' ? { apostila_id:product.id } : { simulado_id:product.id }) }).select('id').single());
+      ...(tipo === 'premium' ? { plan_id:product.id } : { apostila_id:product.id }) }).select('id').single());
     const session = await stripe.checkout.sessions.create({
       mode: tipo === 'premium' ? 'subscription' : 'payment', customer: customerId, client_reference_id:user.id,
       success_url:`${siteUrl()}/?checkout=success&session_id={CHECKOUT_SESSION_ID}#${tipo === 'apostila' ? routes.biblioteca : routes.simulados}`,

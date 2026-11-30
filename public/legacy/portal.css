@@ -231,7 +231,7 @@
         /* =========================================================
            3. CONTAINER GLOBAL E TELA INICIAL
            ========================================================= */
-        .container { max-width: 1180px; margin: 0 auto; padding: 35px 25px; }
+        .container { width: 100%; max-width: 1180px; margin: 0 auto; padding: 35px 25px; }
         .tab-content { display: none; }
         .tab-content.active { display: block; animation: portalPageIn .18s ease-out; }
         @keyframes portalPageIn {

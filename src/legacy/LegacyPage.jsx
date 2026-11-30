@@ -39,6 +39,7 @@ export function LegacyPage({ page }) {
     let active = true
     let script
     let stylesheet
+    let adminResizeObserver
     let componentRoots = []
 
     async function mountLegacyPage() {
@@ -74,6 +75,15 @@ export function LegacyPage({ page }) {
           }
           if (page === 'admin') {
             window.history.replaceState(window.history.state, '', routeUrl(currentRoute()))
+            const frame = window.frameElement
+            if (frame?.id === 'admin-legacy-frame') {
+              const resizeFrame = () => {
+                frame.style.height = `${document.body.offsetHeight}px`
+              }
+              adminResizeObserver = new ResizeObserver(resizeFrame)
+              adminResizeObserver.observe(document.body, { box: 'border-box' })
+              resizeFrame()
+            }
           }
           script = document.createElement('script')
           script.src = sitePath(`legacy/${page}.js`)
@@ -112,6 +122,7 @@ export function LegacyPage({ page }) {
       active = false
       window.removeEventListener('popstate', handleHistoryNavigation)
       window.removeEventListener('hashchange', handleHistoryNavigation)
+      adminResizeObserver?.disconnect()
       script?.remove()
       componentRoots.forEach((root) => root.unmount())
       stylesheet?.remove()

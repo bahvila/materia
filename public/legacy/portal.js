@@ -540,7 +540,7 @@ let aguardandoEscolherApostilaParaCupom = false;
 
         function abrirCheckoutPagamento(nomeItem, valorItem, tipoItem, plano) {
             fecharModal('modal-premium');
-            checkoutAtual = { nome: nomeItem, valor: valorItem, tipo: tipoItem, plano, contentId: tipoItem === 'apostila' ? apostilaSelecionada.id : tipoItem === 'simulado' ? simuladoAtivoMetadata.uuid : null };
+            checkoutAtual = { nome: nomeItem, valor: valorItem, tipo: tipoItem, plano, contentId: tipoItem === 'apostila' ? apostilaSelecionada.id : null };
             document.getElementById('item-checkout-nome').innerText = nomeItem;
             document.getElementById('item-checkout-valor').innerText = `R$ ${valorItem}`;
             document.getElementById('subtitulo-checkout-modal').textContent = tipoItem === 'premium'
@@ -920,8 +920,12 @@ let aguardandoEscolherApostilaParaCupom = false;
                 }
 
                 try {
-                    if (!simuladoAtivoMetadata.uuid || !await window.materiaPayments.access('simulado', simuladoAtivoMetadata.uuid)) {
-                        abrirCheckoutPagamento(simuladoAtivoNome, simuladoAtivoMetadata.preco || '0,00', 'simulado');
+                    if (!simuladoAtivoMetadata.uuid) {
+                        mostrarToast('error', 'Simulado indisponível.', { title: 'Acesso ao simulado' });
+                        return;
+                    }
+                    if (!await window.materiaPayments.access('simulado', simuladoAtivoMetadata.uuid)) {
+                        abrirModal('modal-premium');
                         return;
                     }
                 } catch (error) { mostrarToast('error', error.message, { title: 'Acesso ao simulado' }); return; }
