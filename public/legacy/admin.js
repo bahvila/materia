@@ -554,12 +554,16 @@ function alternarCamposTipoCupomAdmin() {
                 const { data: linhas, errors } = window.Papa.parse(arquivo, { skipEmptyLines: 'greedy' });
                 const erroCSV = errors.find(error => error.code !== 'UndetectableDelimiter');
                 if (erroCSV) throw new Error(`CSV inválido na linha ${(erroCSV.row ?? 0) + 1}.`);
+                const temCabecalho = String(linhas[0]?.[0] ?? '').toLowerCase().includes('enunciado');
+                const colunaBloco = temCabecalho
+                    ? linhas[0].findIndex(campo => String(campo).trim().toLowerCase() === 'bloco')
+                    : 13;
                 const { data: simulado, error: loadError } = await window.supabase
                     .from('simulados').select('id,updated_at').eq('id', simId).single();
                 if (loadError) throw loadError;
                 const novasQuestoes = linhas.flatMap((linha, index) => {
                     if (!String(linha[0] || '').trim()) return [];
-                    if (index === 0 && String(linha[0]).toLowerCase().includes('enunciado')) return [];
+                    if (index === 0 && temCabecalho) return [];
                     if (!String(linha[1] || '').trim()) throw new Error(`Informe a alternativa correta na linha ${index + 1}.`);
                     const legacy = {
                         Enunciado: String(linha[0] || '').trim(),
@@ -575,7 +579,7 @@ function alternarCamposTipoCupomAdmin() {
                         secao: String(linha[10] || '').trim(),
                         capitulo: String(linha[11] || '').trim(),
                         modulo: String(linha[12] || '').trim(),
-                        bloco: String(linha[13] || '1').trim()
+                        bloco: String(linha[colunaBloco] ?? '').trim()
                     };
                     return [{
                         id: crypto.randomUUID(), enunciado: legacy.Enunciado, comentario: legacy.Explicacao,
