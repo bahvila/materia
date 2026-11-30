@@ -3,7 +3,7 @@ import { requireSupabase, supabase } from './supabaseClient'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const APOSTILA_COLUMNS = 'id,titulo,slug,subtitulo,descricao,capa_path,preco_centavos,moeda,ano,categoria,tags,total_paginas,paginas_gratis,status,destaque,created_by,created_at,updated_at,published_at'
-const SIMULADO_COLUMNS = 'id,titulo,slug,descricao,imagem_path,categoria,tags,nivel,duracao_minutos,quantidade_questoes,is_premium,status,configuracao,preco_centavos,created_by,created_at,updated_at,published_at'
+const SIMULADO_COLUMNS = 'id,titulo,slug,descricao,imagem_path,categoria,tags,nivel,duracao_minutos,quantidade_questoes,is_premium,status,configuracao,created_by,created_at,updated_at,published_at'
 
 class DocumentSnapshot {
   constructor(id, value) {
@@ -108,7 +108,6 @@ function simuladoFromRow(row) {
     filtros: config.filtros || {},
     ativo: row.status === 'publicado',
     isPremium: row.is_premium,
-    preco: legacyPriceFromCents(row.preco_centavos),
   }
 }
 
@@ -124,7 +123,6 @@ function simuladoToRow(value, documentId) {
     duracao_minutos: value.tempo_banca || value.duracao_minutos || 60,
     quantidade_questoes: value.questoes_banca || value.quantidade_questoes || 20,
     is_premium: value.isPremium || false,
-    preco_centavos: centsFromLegacyPrice(value.preco),
     status: value.ativo === false ? 'arquivado' : 'publicado',
     configuracao: { ...(value.configuracao || {}), filtros: value.filtros || {} },
     updated_at: new Date().toISOString(),
