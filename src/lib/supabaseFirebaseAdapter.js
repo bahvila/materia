@@ -611,6 +611,20 @@ function createAuthAdapter() {
   return adapter
 }
 
+async function openStripeSession(name, body, failureMessage) {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    const detail = await error.context?.json?.().catch(() => null)
+    const status = error.context?.status
+    const message = status === 401
+      ? 'Sua sessão expirou. Entre novamente para continuar.'
+      : detail?.error || failureMessage
+    throw Object.assign(new Error(message), { code: detail?.code })
+  }
+  if (!data?.url) throw new Error(failureMessage)
+  window.location.assign(data.url)
+}
+
 export function installSupabaseFirebaseAdapter() {
   if (!supabase) return false
   if (window.opener && new URLSearchParams(window.location.search).get('oauth_popup') === 'google') {
@@ -635,17 +649,10 @@ export function installSupabaseFirebaseAdapter() {
   window.supabase = supabase
   window.materiaPayments = {
     async checkout(tipo, contentId, plano) {
-      const { data, error } = await supabase.functions.invoke('stripe-checkout', { body: { tipo, contentId, plano } })
-      if (error) {
-        const detail = await error.context?.json?.().catch(() => null)
-        throw new Error(detail?.error || 'Não foi possível iniciar o pagamento. Tente novamente.')
-      }
-      window.location.assign(data.url)
+      await openStripeSession('stripe-checkout', { tipo, contentId, plano }, 'O serviço de pagamento não respondeu. Tente novamente.')
     },
     async portal() {
-      const { data, error } = await supabase.functions.invoke('stripe-portal', { body: {} })
-      throwIfError(error)
-      window.location.assign(data.url)
+      await openStripeSession('stripe-portal', {}, 'Não foi possível abrir sua assinatura. Tente novamente.')
     },
     async access(tipo, id) {
       const { data, error } = await supabase.rpc(tipo === 'apostila' ? 'can_access_apostila' : 'can_access_simulado', { content_id: id })

@@ -18,7 +18,7 @@
         };
         let historicoProvas = [];
         let acaoPendentePosLogin = null;
-        let checkoutAtual = { nome: "", valor: "", tipo: "" };
+        let checkoutAtual = null;
 
         const cuponsIniciaisPadrao = [
             { id: 'cupom-100-apostila', titulo: '100% de desconto em qualquer apostila, para sempre!', expira: 'nunca', acaoTexto: 'usar', tipo: 'apostila', usado: false },
@@ -145,7 +145,10 @@
             }
         }
 
-        function abrirModal(id) { document.getElementById(id).classList.add('active'); }
+        function abrirModal(id) {
+            if (id === 'modal-premium') atualizarModalPremium();
+            document.getElementById(id).classList.add('active');
+        }
         function fecharModal(id) { document.getElementById(id).classList.remove('active'); }
 
         function exigirLoginPrimeiro(callbackAcao) {
@@ -268,7 +271,19 @@
             }
         });
 
+        function atualizarModalPremium() {
+            const isPremium = perfilFirestore.isPremium === true;
+            document.getElementById('premium-plan-offers').hidden = isPremium;
+            document.getElementById('premium-plan-current').hidden = !isPremium;
+            document.getElementById('premium-plan-current-name').textContent = perfilFirestore.planoAssinado?.nome || 'Premium ativo';
+            if (isPremium && checkoutAtual?.tipo === 'premium' && document.getElementById('modal-pagamento').classList.contains('active')) {
+                fecharModal('modal-pagamento');
+                abrirModal('modal-premium');
+            }
+        }
+
         function atualizarEstadoCabecalho() {
+            atualizarModalPremium();
             const isPremium = perfilFirestore.isPremium === true;
             const isAdmin = ['admin', 'super_admin'].includes(perfilFirestore.tipoUsuario);
             window.portalAdminAuthorized = isAdmin;
@@ -539,6 +554,10 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function abrirCheckoutPagamento(nomeItem, valorItem, tipoItem, plano) {
+            if (tipoItem === 'premium' && perfilFirestore.isPremium === true) {
+                abrirModal('modal-premium');
+                return;
+            }
             fecharModal('modal-premium');
             checkoutAtual = { nome: nomeItem, valor: valorItem, tipo: tipoItem, plano, contentId: tipoItem === 'apostila' ? apostilaSelecionada.id : null };
             document.getElementById('item-checkout-nome').innerText = nomeItem;
@@ -551,12 +570,29 @@ let aguardandoEscolherApostilaParaCupom = false;
 
         let pagamentoEmAndamento = false;
         async function concluirPagamentoCheckout() {
-            if (pagamentoEmAndamento) return;
+            if (pagamentoEmAndamento || !checkoutAtual) return;
+            const pedido = checkoutAtual;
             exigirLoginPrimeiro(async () => {
+                if (pedido.tipo === 'premium' && perfilFirestore.isPremium === true) {
+                    fecharModal('modal-pagamento');
+                    abrirModal('modal-premium');
+                    return;
+                }
                 pagamentoEmAndamento = true;
-                try { await window.materiaPayments.checkout(checkoutAtual.tipo, checkoutAtual.contentId, checkoutAtual.plano); }
-                catch (error) { mostrarToast('error', error.message, { title: 'Pagamento não iniciado' }); }
-                finally { pagamentoEmAndamento = false; }
+                const botao = document.getElementById('btn-continuar-stripe');
+                if (botao) botao.disabled = true;
+                try { await window.materiaPayments.checkout(pedido.tipo, pedido.contentId, pedido.plano); }
+                catch (error) {
+                    if (error.code === 'PREMIUM_ACTIVE' && usuarioAtual) {
+                        await carregarOuCriarPerfilFirestore({ uid: usuarioAtual.uid, displayName: usuarioAtual.nome, email: usuarioAtual.email });
+                        if (perfilFirestore.isPremium) return;
+                    }
+                    mostrarToast('error', error.message, { title: 'Pagamento não iniciado' });
+                }
+                finally {
+                    pagamentoEmAndamento = false;
+                    if (botao) botao.disabled = false;
+                }
             });
         }
         function gerenciarAssinatura() {

@@ -48,21 +48,26 @@ export function PremiumModal() {
         </div>
         <div className="coluna-direita-assinatura">
           <img className="premium-marca-imagem" src={sitePath('/assets/íconemateriapremium.png')} alt="Matéria Premium" />
-          <div className="premium-plan-actions">
-            {premiumPlans.map(({ id, name, price, period }) => (
-              <LegacyButton
-                key={id}
-                className="btn-dourado-assinar premium-plan-button"
-                onLegacyClick="abrirCheckoutPagamento"
-                legacyArgs={[`Matéria Premium ${name}`, price, 'premium', id]}
-              >
-                <strong>{name}</strong>
-                <span>R$ {price}{period}</span>
-              </LegacyButton>
-            ))}
+          <div id="premium-plan-offers">
+            <div className="premium-plan-actions">
+              {premiumPlans.map(({ id, name, price, period }) => (
+                <LegacyButton
+                  key={id}
+                  className="btn-dourado-assinar premium-plan-button"
+                  onLegacyClick="abrirCheckoutPagamento"
+                  legacyArgs={[`Matéria Premium ${name}`, price, 'premium', id]}
+                >
+                  <strong>{name}</strong>
+                  <span>R$ {price}{period}</span>
+                </LegacyButton>
+              ))}
+            </div>
+            <small>Mesmos benefícios Premium. Renovação automática conforme o plano.</small>
           </div>
-          <small>Mesmos benefícios Premium. Renovação automática conforme o plano.</small>
-          <LegacyButton className="btn-header-entrar" onLegacyClick="gerenciarAssinatura">Gerenciar assinatura</LegacyButton>
+          <div id="premium-plan-current" hidden>
+            <p id="premium-plan-current-name">Premium ativo</p>
+            <LegacyButton className="btn-header-entrar" onLegacyClick="gerenciarAssinatura">Gerenciar assinatura</LegacyButton>
+          </div>
         </div>
       </div>
     </div>
@@ -140,7 +145,7 @@ export function PaymentModal() {
         </div>
         <p>Você será direcionado ao Stripe para pagar com cartão. O acesso será liberado após a confirmação do pagamento.</p>
       </div>
-      <LegacyButton className="btn-dourado-assinar modal-full-action" onLegacyClick="concluirPagamentoCheckout">Continuar para o Stripe</LegacyButton>
+      <LegacyButton id="btn-continuar-stripe" className="btn-dourado-assinar modal-full-action" onLegacyClick="concluirPagamentoCheckout">Continuar para o Stripe</LegacyButton>
     </div>
   )
 }

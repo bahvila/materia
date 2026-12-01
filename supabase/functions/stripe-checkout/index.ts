@@ -1,4 +1,5 @@
 import { stripe, db, siteUrl, routes, cors, userFor, check } from '../_shared/stripe.ts';
+import Stripe from 'npm:stripe@18.5.0';
 
 Deno.serve(async req => {
   const headers = { ...cors(req), 'Content-Type': 'application/json' };
@@ -10,20 +11,23 @@ Deno.serve(async req => {
     if (tipo !== 'premium' && tipo !== 'apostila') throw new Error('Produto inválido.');
     if (tipo === 'premium' && !['mensal', 'semestral'].includes(plano)) throw new Error('Plano inválido.');
     const planSlugs = ['materia-premium', 'materia-premium-semestral'];
+    if (tipo === 'premium') {
+      const { data: active } = check(await db.from('subscriptions').select('id,plans!inner(slug)').eq('user_id',user.id).in('plans.slug',planSlugs).in('status',['active','trialing']).gt('current_period_end',new Date().toISOString()).limit(1));
+      if (active?.length) {
+        return Response.json({ code: 'PREMIUM_ACTIVE', error: 'Você já tem Premium. Use Gerenciar assinatura.' }, { status: 409, headers });
+      }
+    }
     const table = tipo === 'premium' ? 'plans' : 'apostilas';
     let query = db.from(table).select('*');
     query = tipo === 'premium' ? query.eq('slug', plano === 'semestral' ? planSlugs[1] : planSlugs[0]).eq('ativo',true) : query.eq('id',contentId).eq('status','publicado');
-    const { data: product } = check(await query.single());
-    if (!product || !Number.isInteger(product.preco_centavos) || product.preco_centavos <= 0) throw new Error('Este conteúdo ainda não tem preço configurado.');
+    const { data: product } = check(await query.maybeSingle());
+    if (!product) throw new Error('Este produto está indisponível para compra.');
+    if (!Number.isInteger(product.preco_centavos) || product.preco_centavos <= 0) throw new Error('Este produto ainda não tem preço configurado.');
     if (tipo === 'apostila') {
       const access = db.from('user_apostilas').select('id').eq('user_id',user.id).eq('apostila_id',product.id).is('revoked_at',null)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
       const { data: owned } = check(await access.limit(1));
       if (owned?.length) throw new Error('Você já tem acesso a este conteúdo. Atualize a página.');
-    }
-    if (tipo === 'premium') {
-      const { data: active } = check(await db.from('subscriptions').select('id,plans!inner(slug)').eq('user_id',user.id).in('plans.slug',planSlugs).in('status',['active','trialing']).gt('current_period_end',new Date().toISOString()).limit(1));
-      if (active?.length) throw new Error('Você já tem Premium. Use Gerenciar assinatura.');
     }
     const { data: existing } = check(await db.from('payment_customers').select('provider_customer_id').eq('user_id',user.id).eq('provider','stripe').maybeSingle());
     let customerId = existing?.provider_customer_id;
@@ -46,6 +50,12 @@ Deno.serve(async req => {
     check(await db.from('stripe_checkout_orders').update({ checkout_session_id:session.id }).eq('id',order!.id));
     return Response.json({ url:session.url }, { headers });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível iniciar o pagamento.' }, { status:400,headers });
+    if (error instanceof Error && !(error instanceof Stripe.errors.StripeError)) {
+      return Response.json({ error: error.message }, { status: 400, headers });
+    }
+    console.error('Falha ao criar checkout', error instanceof Stripe.errors.StripeError
+      ? { type: error.type, code: error.code, requestId: error.requestId }
+      : error);
+    return Response.json({ error: 'O serviço de pagamento está indisponível no momento. Tente novamente.' }, { status: 502, headers });
   }
 });
