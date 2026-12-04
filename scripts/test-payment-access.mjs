@@ -23,6 +23,7 @@ await db.exec(await sql('202611020001_stripe_access.sql'))
 await db.exec('alter default privileges in schema public grant execute on functions to anon;')
 await db.exec(await sql('202611210001_simulado_filters_and_semester.sql'))
 await db.exec(await sql('202611210002_restrict_simulado_question_bank.sql'))
+await db.exec(await sql('202612040001_multi_value_simulado_filters.sql'))
 const user = '11111111-1111-4111-8111-111111111111'
 const other = '22222222-2222-4222-8222-222222222222'
 const ap = '33333333-3333-4333-8333-333333333333'
@@ -109,12 +110,22 @@ await as('authenticated',user)
 assert.equal((await value(`select get_simulado_questions('${sim}')`)).length,1)
 assert.equal(await value(`select get_apostila_pdf('${ap}')`),'private/full.pdf')
 await db.exec(`update simulados
-  set questoes = '[{"enunciado":"protegido","metadata":{"bloco":" 1 "}},{"enunciado":"outro","bloco":"2"}]',
+  set questoes = '[{"enunciado":"q1","assunto":"A","metadata":{"bloco":" 1 "}},{"enunciado":"q2","assunto":"A","bloco":"2"},{"enunciado":"q3","assunto":"B","bloco":"3"},{"enunciado":"q4","assunto":"A","bloco":"3"}]',
     configuracao = '{"filtros":{"bloco":"1"}}', status = 'publicado'
   where id = '${sim}';`)
 assert.equal(await value(`select quantidade_questoes from simulados where id='${sim}'`),1)
-assert.equal((await value(`select get_simulado_question_bank('${sim}')`)).length,2)
-assert.deepEqual((await value(`select get_simulado_questions('${sim}')`)).map(q => q.enunciado),['protegido'])
+assert.equal((await value(`select get_simulado_question_bank('${sim}')`)).length,4)
+assert.deepEqual((await value(`select get_simulado_questions('${sim}')`)).map(q => q.enunciado),['q1'])
+await db.exec(`update simulados set configuracao = '{"filtros":{"bloco":["1","3"]}}' where id = '${sim}';`)
+assert.equal(await value(`select quantidade_questoes from simulados where id='${sim}'`),3)
+assert.deepEqual((await value(`select get_simulado_questions('${sim}')`)).map(q => q.enunciado),['q1','q3','q4'])
+await db.exec(`update simulados set configuracao = '{"filtros":{"assunto":"A","bloco":["1","3"]}}' where id = '${sim}';`)
+assert.equal(await value(`select quantidade_questoes from simulados where id='${sim}'`),2)
+assert.deepEqual((await value(`select get_simulado_questions('${sim}')`)).map(q => q.enunciado),['q1','q4'])
+await db.exec(`update simulados set configuracao = '{"filtros":{"bloco":[]}}' where id = '${sim}';`)
+assert.equal(await value(`select quantidade_questoes from simulados where id='${sim}'`),4)
+await db.exec(`update simulados set configuracao = '{"filtros":{"bloco":["1"]}}' where id = '${sim}';`)
+assert.equal(await value(`select quantidade_questoes from simulados where id='${sim}'`),1)
 await as('service_role')
 await db.exec(`insert into subscriptions(user_id,plan_id,status,provider,provider_subscription_id,current_period_end)
   select '${other}',id,'active','stripe','sub_semestral',now()+interval '6 months'

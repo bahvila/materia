@@ -4,6 +4,7 @@
         const auth = firebase.auth();
         const adminSections = ['simulados', 'cupons', 'tags'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
+        const camposMultiplos = new Set(['bloco']);
         let bancoQuestoes = [];
         let configuracaoSimulado = {};
         let requisicaoOrigem = 0;
@@ -174,17 +175,67 @@
             return String(questao[campo] ?? '').trim() || String(questao.metadata?.[campo] ?? '').trim();
         }
 
+        function ordenarValoresTaxonomia(valores) {
+            return [...valores].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+        }
+
+        function normalizarFiltroMultiplo(valor) {
+            const lista = Array.isArray(valor) ? valor : (valor ? [valor] : []);
+            return ordenarValoresTaxonomia(new Set(lista.map(item => String(item ?? '').trim()).filter(Boolean)));
+        }
+
+        function correspondeFiltro(questao, campo, valor) {
+            const atual = valorTaxonomia(questao, campo);
+            return Array.isArray(valor) ? valor.includes(atual) : atual === valor;
+        }
+
         function filtrosSelecionados() {
-            return Object.fromEntries(camposTaxonomia.map(campo => [
-                campo, document.getElementById(`filtro-col-${campo}`).value
-            ]).filter(([, valor]) => valor));
+            return Object.fromEntries(camposTaxonomia.flatMap(campo => {
+                const elemento = document.getElementById(`filtro-col-${campo}`);
+                if (!elemento) return [];
+                if (camposMultiplos.has(campo)) {
+                    const selecionados = ordenarValoresTaxonomia(
+                        [...elemento.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value)
+                    );
+                    return selecionados.length ? [[campo, selecionados]] : [];
+                }
+                return elemento.value ? [[campo, elemento.value]] : [];
+            }));
+        }
+
+        function atualizarResumoFiltroBloco() {
+            const container = document.getElementById('filtro-col-bloco');
+            const resumo = document.getElementById('filtro-col-bloco-resumo');
+            const btnTodos = document.getElementById('btn-bloco-todos');
+            const btnLimpar = document.getElementById('btn-bloco-limpar');
+            if (!container || !resumo) return;
+            const checkboxes = [...container.querySelectorAll('input[type="checkbox"]')];
+            const selecionados = ordenarValoresTaxonomia(checkboxes.filter(input => input.checked).map(input => input.value));
+            checkboxes.forEach(input => input.closest('.admin-checkbox-chip')?.classList.toggle('is-checked', input.checked));
+            if (btnTodos) btnTodos.disabled = !checkboxes.length || selecionados.length === checkboxes.length;
+            if (btnLimpar) btnLimpar.disabled = !selecionados.length;
+            if (!checkboxes.length) {
+                resumo.textContent = '';
+                return;
+            }
+            resumo.textContent = selecionados.length
+                ? `Ordem selecionada: ${selecionados.join(', ')}.`
+                : 'Nenhum bloco marcado: todos os blocos do banco serão incluídos em ordem.';
+        }
+
+        function selecionarTodosBlocos(marcar) {
+            document.querySelectorAll('#filtro-col-bloco input[type="checkbox"]').forEach(input => {
+                input.checked = Boolean(marcar);
+            });
+            atualizarTotalQuestoes();
         }
 
         function atualizarTotalQuestoes() {
             const filtros = Object.entries(filtrosSelecionados());
             document.getElementById('adm-sim-qtd').value = bancoQuestoes.filter(questao =>
-                filtros.every(([campo, valor]) => valorTaxonomia(questao, campo) === valor)
+                filtros.every(([campo, valor]) => correspondeFiltro(questao, campo, valor))
             ).length;
+            atualizarResumoFiltroBloco();
         }
 
         function preencherFiltrosQuestoes(questoes = [], filtrosSalvos = {}) {
@@ -194,19 +245,49 @@
                 if (valor) valores[campo].add(valor);
             }));
             camposTaxonomia.forEach(campo => {
-                const select = document.getElementById(`filtro-col-${campo}`);
-                if (filtrosSalvos[campo]) valores[campo].add(filtrosSalvos[campo]);
-                const opcoes = [...valores[campo]].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-                select.replaceChildren(new Option('Todos', ''), ...opcoes.map(valor => new Option(valor, valor)));
-                select.value = filtrosSalvos[campo] || '';
+                const elemento = document.getElementById(`filtro-col-${campo}`);
+                if (!elemento) return;
+                if (camposMultiplos.has(campo)) {
+                    const selecionados = normalizarFiltroMultiplo(filtrosSalvos[campo]);
+                    selecionados.forEach(valor => valores[campo].add(valor));
+                    const opcoes = ordenarValoresTaxonomia(valores[campo]);
+                    elemento.replaceChildren();
+                    if (!opcoes.length) {
+                        const aviso = document.createElement('span');
+                        aviso.className = 'admin-checkbox-empty';
+                        aviso.textContent = 'Selecione um banco de questões ou importe um CSV com a coluna N para listar os blocos.';
+                        elemento.appendChild(aviso);
+                        return;
+                    }
+                    opcoes.forEach(valor => {
+                        const label = document.createElement('label');
+                        label.className = 'admin-checkbox-chip';
+                        const input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.value = valor;
+                        input.checked = selecionados.includes(valor);
+                        label.classList.toggle('is-checked', input.checked);
+                        const texto = document.createElement('span');
+                        texto.textContent = valor;
+                        label.append(input, texto);
+                        elemento.appendChild(label);
+                    });
+                    return;
+                }
+                const salvo = Array.isArray(filtrosSalvos[campo]) ? (filtrosSalvos[campo][0] || '') : (filtrosSalvos[campo] || '');
+                if (salvo) valores[campo].add(salvo);
+                const opcoes = ordenarValoresTaxonomia(valores[campo]);
+                elemento.replaceChildren(new Option('Todos', ''), ...opcoes.map(valor => new Option(valor, valor)));
+                elemento.value = salvo;
             });
             bancoQuestoes = questoes;
             atualizarTotalQuestoes();
         }
 
         camposTaxonomia.forEach(campo => {
-            document.getElementById(`filtro-col-${campo}`).addEventListener('change', atualizarTotalQuestoes);
+            document.getElementById(`filtro-col-${campo}`)?.addEventListener('change', atualizarTotalQuestoes);
         });
+        preencherFiltrosQuestoes();
 
         function novoSimulado() {
             requisicaoOrigem++;
@@ -301,6 +382,9 @@
             document.getElementById('adm-sim-tempo').value = data.duracao_minutos || 60;
             document.getElementById('adm-sim-status').value = data.status || 'rascunho';
             preencherFiltrosQuestoes(data.questoes || [], data.configuracao?.filtros || {});
+            if (Object.keys(filtrosSelecionados()).length > 0) {
+                document.querySelector('.admin-filters')?.setAttribute('open', '');
+            }
             document.getElementById('adm-csv-simid').value = data.id;
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -319,7 +403,10 @@
                 divSim.innerHTML = simulados.map(simulado => {
                     const publicado = simulado.status === 'publicado';
                     const filtros = simulado.configuracao?.filtros || {};
-                    const filtrosAtivos = Object.entries(filtros).map(([campo, valor]) => `${campo}: ${valor}`).join(' | ');
+                    const filtrosAtivos = Object.entries(filtros)
+                        .filter(([, valor]) => Array.isArray(valor) ? valor.length : Boolean(valor))
+                        .map(([campo, valor]) => `${campo}: ${Array.isArray(valor) ? valor.join(', ') : valor}`)
+                        .join(' | ');
                     return `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};">
                         <div>
@@ -555,9 +642,10 @@ function alternarCamposTipoCupomAdmin() {
                 const erroCSV = errors.find(error => error.code !== 'UndetectableDelimiter');
                 if (erroCSV) throw new Error(`CSV inválido na linha ${(erroCSV.row ?? 0) + 1}.`);
                 const temCabecalho = String(linhas[0]?.[0] ?? '').toLowerCase().includes('enunciado');
-                const colunaBloco = temCabecalho
+                const indiceBlocoCabecalho = temCabecalho
                     ? linhas[0].findIndex(campo => String(campo).trim().toLowerCase() === 'bloco')
-                    : 13;
+                    : -1;
+                const colunaBloco = indiceBlocoCabecalho >= 0 ? indiceBlocoCabecalho : 13;
                 const { data: simulado, error: loadError } = await window.supabase
                     .from('simulados').select('id,updated_at').eq('id', simId).single();
                 if (loadError) throw loadError;

@@ -972,7 +972,7 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function blocoDaQuestao(questao) {
-            return String(questao.bloco ?? '').trim();
+            return String(questao.bloco ?? questao.metadata?.bloco ?? '').trim();
         }
 
         function sortearQuestoes(questoes, limite) {

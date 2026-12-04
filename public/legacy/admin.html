@@ -34,7 +34,17 @@
           <div><label>Dificuldade</label><select id="filtro-col-dificuldade"><option value="">Todas</option></select></div><div><label>Assunto</label><select id="filtro-col-assunto"><option value="">Todos</option></select></div>
           <div><label>Subseção</label><select id="filtro-col-subsecao"><option value="">Todas</option></select></div><div><label>Seção</label><select id="filtro-col-secao"><option value="">Todas</option></select></div>
           <div><label>Capítulo</label><select id="filtro-col-capitulo"><option value="">Todos</option></select></div><div><label>Módulo</label><select id="filtro-col-modulo"><option value="">Todos</option></select></div>
-          <div><label>Bloco</label><select id="filtro-col-bloco"><option value="">Todos</option></select></div>
+          <div class="admin-filter-full">
+            <div class="admin-filter-header">
+              <label id="label-filtro-col-bloco">Bloco (coluna N)</label>
+              <div class="admin-filter-actions">
+                <button type="button" class="admin-filter-action" id="btn-bloco-todos" onclick="selecionarTodosBlocos(true)" disabled>Selecionar todos</button>
+                <button type="button" class="admin-filter-action" id="btn-bloco-limpar" onclick="selecionarTodosBlocos(false)" disabled>Limpar</button>
+              </div>
+            </div>
+            <div id="filtro-col-bloco" class="admin-checkbox-group" role="group" aria-labelledby="label-filtro-col-bloco"></div>
+            <p id="filtro-col-bloco-resumo" class="admin-filter-hint"></p>
+          </div>
         </div></details>
         <div class="admin-form-grid status-row"><div><label>Status</label><select id="adm-sim-status"><option value="rascunho">Rascunho</option><option value="publicado">Publicado</option><option value="arquivado">Arquivado</option></select></div><button class="btn-marrom" onclick="salvarConfigSimulado()">Salvar simulado</button></div><div id="status-sim" class="status-msg"></div>
       </article>
