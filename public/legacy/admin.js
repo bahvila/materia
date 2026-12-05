@@ -303,6 +303,8 @@
             document.getElementById('adm-sim-capa').value = '';
             document.getElementById('adm-sim-qtd').value = '0';
             document.getElementById('adm-sim-tempo').value = '60';
+            document.getElementById('adm-sim-modo-personalizado').checked = true;
+            document.getElementById('adm-sim-texto-prova').value = '';
             document.getElementById('adm-sim-status').value = 'rascunho';
             preencherFiltrosQuestoes();
             definirStatus('status-sim');
@@ -331,6 +333,14 @@
                 : [gerarSlug(titulo), crypto.randomUUID().slice(0, 8)].filter(Boolean).join('-');
             if (!titulo || !slug) return mostrarToast('warning', 'Informe o título do simulado.', { title: 'Título obrigatório' });
 
+            const incluirModoPersonalizado = document.getElementById('adm-sim-modo-personalizado')?.checked !== false;
+            const textoModoProva = (document.getElementById('adm-sim-texto-prova')?.value || '').trim();
+            const novaConfiguracao = {
+                ...configuracaoSimulado,
+                filtros: filtrosSelecionados(),
+                incluir_modo_personalizado: incluirModoPersonalizado,
+                texto_modo_prova: textoModoProva,
+            };
             const row = {
                 tags: [...document.getElementById('adm-sim-tags').selectedOptions].map(option => option.value),
                 titulo,
@@ -339,7 +349,7 @@
                 imagem_path: document.getElementById('adm-sim-capa').value.trim(),
                 duracao_minutos: Number(document.getElementById('adm-sim-tempo').value) || 60,
                 status: document.getElementById('adm-sim-status').value,
-                configuracao: { ...configuracaoSimulado, filtros: filtrosSelecionados() },
+                configuracao: novaConfiguracao,
                 ...(!id ? { questoes: bancoQuestoes } : {}),
                 published_at: document.getElementById('adm-sim-status').value === 'publicado' ? new Date().toISOString() : null,
                 updated_at: new Date().toISOString(),
@@ -349,6 +359,7 @@
                 : window.supabase.from('simulados').insert(row).select('id').single();
             const { data, error } = await query;
             if (error) return mostrarToast('error', error.message, { title: 'Erro ao salvar simulado' });
+            configuracaoSimulado = novaConfiguracao;
             document.getElementById('adm-sim-id').value = data.id;
             document.getElementById('adm-sim-slug').value = slug;
             document.getElementById('adm-sim-origem').disabled = true;
@@ -380,6 +391,8 @@
             document.getElementById('adm-sim-capa').value = data.imagem_path || '';
             document.getElementById('adm-sim-qtd').value = (data.questoes || []).length;
             document.getElementById('adm-sim-tempo').value = data.duracao_minutos || 60;
+            document.getElementById('adm-sim-modo-personalizado').checked = data.configuracao?.incluir_modo_personalizado !== false;
+            document.getElementById('adm-sim-texto-prova').value = data.configuracao?.texto_modo_prova || '';
             document.getElementById('adm-sim-status').value = data.status || 'rascunho';
             preencherFiltrosQuestoes(data.questoes || [], data.configuracao?.filtros || {});
             if (Object.keys(filtrosSelecionados()).length > 0) {
@@ -407,12 +420,13 @@
                         .filter(([, valor]) => Array.isArray(valor) ? valor.length : Boolean(valor))
                         .map(([campo, valor]) => `${campo}: ${Array.isArray(valor) ? valor.join(', ') : valor}`)
                         .join(' | ');
+                    const modoResumo = simulado.configuracao?.incluir_modo_personalizado === false ? 'Somente Modo Prova' : '';
                     return `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};">
                         <div>
                             <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/${simulado.slug}</span><br>
                             <strong style="font-size:15px;">${simulado.titulo}</strong>${simulado.descricao ? ` <span style="color:#555;">— ${simulado.descricao}</span>` : ''}<br>
-                            <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${filtrosAtivos ? ` · <span style="font-size:11px;">${filtrosAtivos}</span>` : ''}<br>
+                            <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${modoResumo ? ` · <span style="font-size:11px; color:#57433a; font-weight:700;">${modoResumo}</span>` : ''}${filtrosAtivos ? ` · <span style="font-size:11px;">${filtrosAtivos}</span>` : ''}<br>
                             <span style="font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;">${publicado ? '● Publicado' : `○ ${simulado.status}`}</span>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">

@@ -728,7 +728,7 @@ let aguardandoEscolherApostilaParaCupom = false;
         let idSimuladoParaRemover = null;
         let simuladoAtivoNome = "Administração";
         let simuladoAtivoId = "administracao-geral";
-        let simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60 };
+        let simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60, incluirModoPersonalizado: true, textoModoProva: '' };
         let listaQuestoes = [];
         let questaoAtualIndex = 0;
         let respostasUsuario = [];
@@ -949,10 +949,10 @@ let aguardandoEscolherApostilaParaCupom = false;
                     if (doc.exists) {
                         simuladoAtivoMetadata = doc.data();
                     } else {
-                        simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60 };
+                        simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60, incluirModoPersonalizado: true, textoModoProva: '' };
                     }
                 } catch (e) {
-                    simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60 };
+                    simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60, incluirModoPersonalizado: true, textoModoProva: '' };
                 }
 
                 try {
@@ -965,7 +965,27 @@ let aguardandoEscolherApostilaParaCupom = false;
                         return;
                     }
                 } catch (error) { mostrarToast('error', error.message, { title: 'Acesso ao simulado' }); return; }
-                document.getElementById('txt-banca-tempo').innerHTML = `Tempo de <strong>${simuladoAtivoMetadata.tempo_banca || 60} min</strong>`;
+
+                const tempoProvaEl = document.getElementById('txt-banca-tempo');
+                if (tempoProvaEl) tempoProvaEl.innerHTML = `Tempo de <strong>${simuladoAtivoMetadata.tempo_banca || 60} min</strong>`;
+
+                const textoCustomizado = String(simuladoAtivoMetadata.textoModoProva || '').trim();
+                const textoPadraoEl = document.getElementById('modo-prova-texto-padrao');
+                const textoCustomEl = document.getElementById('modo-prova-texto-custom');
+                if (textoPadraoEl && textoCustomEl) {
+                    textoCustomEl.textContent = textoCustomizado;
+                    textoCustomEl.hidden = !textoCustomizado;
+                    textoPadraoEl.hidden = Boolean(textoCustomizado);
+                }
+
+                const incluirPersonalizado = simuladoAtivoMetadata.incluirModoPersonalizado !== false;
+                const gridModos = document.getElementById('grid-modos-simulado');
+                const cardPersonalizado = document.getElementById('card-modo-personalizado');
+                if (cardPersonalizado) cardPersonalizado.hidden = !incluirPersonalizado;
+                if (gridModos) gridModos.classList.toggle('modo-unico', !incluirPersonalizado);
+
+                const conteudoProva = document.querySelector('#modal-config-simulado .modo-prova-conteudo');
+                if (conteudoProva) conteudoProva.scrollTop = 0;
 
                 abrirModal('modal-config-simulado');
             });
@@ -1008,9 +1028,12 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         async function iniciarExecucaoSimulado(modo) {
+            if (modo === 'personalizado' && simuladoAtivoMetadata.incluirModoPersonalizado === false) {
+                return;
+            }
             fecharModal('modal-config-simulado');
 
-            if (modo === 'banca') {
+            if (modo === 'banca' || modo === 'prova') {
                 const qBanca = simuladoAtivoMetadata.questoes_banca || 20;
                 const tBanca = simuladoAtivoMetadata.tempo_banca || 60;
                 configSimulado = { questoes: qBanca, tempo: tBanca * 60, feedback: false, minutosOriginais: tBanca };

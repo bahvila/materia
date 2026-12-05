@@ -76,36 +76,43 @@ export function PremiumModal() {
 
 export function SimulationConfigModal() {
   return (
-    <div className="modal-marrom-padrao">
+    <div className="modal-marrom-padrao modal-config-simulado">
       <CloseModalButton modalId="modal-config-simulado" style={{ top: 18, right: 18, height: 32, padding: '0 12px' }} />
       <h2 id="titulo-config-modal" style={{ textAlign: 'center', margin: 0, fontSize: 28 }}>Simulado X</h2>
-      <p>Simulados com blocos sorteiam até 20 questões por bloco, em sequência.</p>
-      <div className="grid-modos-simulado">
-        <div className="card-branco-modo">
-          <div>
-            <h3>Modo Banca</h3>
-            <p style={{ fontSize: 14, fontWeight: 500 }}>Simula as condições reais de um concurso.</p>
-            <ul style={{ fontSize: 14, lineHeight: 1.9, paddingLeft: 20 }}>
-              <li>Questões aleatórias</li>
-              <li id="txt-banca-tempo">Tempo de <strong>60 min</strong></li>
-              <li>Gabarito oculto</li>
-            </ul>
+      <p className="modal-config-subtitulo">Simulados com blocos sorteiam até 20 questões por bloco, em sequência.</p>
+      <div id="grid-modos-simulado" className="grid-modos-simulado">
+        <div id="card-modo-prova" className="card-branco-modo">
+          <div className="modo-card-body">
+            <h3>Modo Prova</h3>
+            <div className="modo-prova-conteudo">
+              <div id="modo-prova-texto-padrao" className="modo-prova-texto-padrao">
+                <p style={{ fontSize: 14, fontWeight: 500, marginTop: 0 }}>Simula as condições reais de um concurso.</p>
+                <ul style={{ fontSize: 14, lineHeight: 1.9, paddingLeft: 20, marginBottom: 0 }}>
+                  <li>Questões aleatórias</li>
+                  <li id="txt-banca-tempo">Tempo de <strong>60 min</strong></li>
+                  <li>Gabarito oculto</li>
+                </ul>
+              </div>
+              <p id="modo-prova-texto-custom" className="modo-prova-texto-custom" hidden />
+            </div>
           </div>
-          <LegacyButton className="btn-marrom" style={{ width: '100%', justifyContent: 'center', marginTop: 20 }} onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['banca']}>INICIAR</LegacyButton>
+          <LegacyButton className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['banca']}>INICIAR</LegacyButton>
         </div>
-        <div className="card-branco-modo">
-          <div>
+        <div id="card-modo-personalizado" className="card-branco-modo">
+          <div className="modo-card-body">
             <h3>Personalizado</h3>
-            <label className="modal-field-label" htmlFor="cfg-qtd-questoes">Quantidade de questões (simulados sem blocos)</label>
-            <input className="modal-number-input" type="number" id="cfg-qtd-questoes" defaultValue="10" min="1" max="50" />
-            <label className="modal-field-label" htmlFor="cfg-tempo-prova">Tempo de prova (minutos)</label>
-            <input className="modal-number-input" type="number" id="cfg-tempo-prova" defaultValue="10" min="0" />
-            <label className="modal-checkbox-label">
-              <span>Gabarito instantâneo</span>
-              <input type="checkbox" id="cfg-gabarito-imediato" defaultChecked />
-            </label>
+            <div className="modo-personalizado-conteudo">
+              <label className="modal-field-label" htmlFor="cfg-qtd-questoes">Quantidade de questões (simulados sem blocos)</label>
+              <input className="modal-number-input" type="number" id="cfg-qtd-questoes" defaultValue="10" min="1" max="50" />
+              <label className="modal-field-label" htmlFor="cfg-tempo-prova">Tempo de prova (minutos)</label>
+              <input className="modal-number-input" type="number" id="cfg-tempo-prova" defaultValue="10" min="0" />
+              <label className="modal-checkbox-label">
+                <span>Gabarito instantâneo</span>
+                <input type="checkbox" id="cfg-gabarito-imediato" defaultChecked />
+              </label>
+            </div>
           </div>
-          <LegacyButton className="btn-marrom" style={{ width: '100%', justifyContent: 'center', marginTop: 20 }} onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['personalizado']}>INICIAR</LegacyButton>
+          <LegacyButton className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['personalizado']}>INICIAR</LegacyButton>
         </div>
       </div>
     </div>

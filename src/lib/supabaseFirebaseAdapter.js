@@ -106,6 +106,8 @@ function simuladoFromRow(row) {
     questoes_banca: row.quantidade_questoes ?? row.questoes?.length ?? config.questoes_banca ?? 20,
     tempo_banca: row.duracao_minutos || config.tempo_banca || 60,
     filtros: config.filtros || {},
+    incluirModoPersonalizado: config.incluir_modo_personalizado !== false,
+    textoModoProva: typeof config.texto_modo_prova === 'string' ? config.texto_modo_prova : '',
     ativo: row.status === 'publicado',
     isPremium: row.is_premium,
   }
@@ -124,7 +126,12 @@ function simuladoToRow(value, documentId) {
     quantidade_questoes: value.questoes_banca || value.quantidade_questoes || 20,
     is_premium: value.isPremium || false,
     status: value.ativo === false ? 'arquivado' : 'publicado',
-    configuracao: { ...(value.configuracao || {}), filtros: value.filtros || {} },
+    configuracao: {
+      ...(value.configuracao || {}),
+      filtros: value.filtros || {},
+      ...(value.incluirModoPersonalizado !== undefined ? { incluir_modo_personalizado: Boolean(value.incluirModoPersonalizado) } : {}),
+      ...(value.textoModoProva !== undefined ? { texto_modo_prova: String(value.textoModoProva || '').trim() } : {}),
+    },
     updated_at: new Date().toISOString(),
   }
 }

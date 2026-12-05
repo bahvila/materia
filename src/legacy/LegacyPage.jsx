@@ -44,14 +44,16 @@ export function LegacyPage({ page }) {
 
     async function mountLegacyPage() {
       try {
-        const response = await fetch(sitePath(`legacy/${page}.html`))
+        const legacyVersion = import.meta.env.VITE_LEGACY_VERSION
+        const legacyQuery = legacyVersion ? `?v=${encodeURIComponent(legacyVersion)}` : ''
+        const response = await fetch(sitePath(`legacy/${page}.html${legacyQuery}`), { cache: 'no-cache' })
         if (!response.ok) throw new Error(`Falha ao carregar ${page}.html`)
         const html = (await response.text()).replaceAll('"/assets/', `"${sitePath('assets/')}`)
         if (!active) return
 
         stylesheet = document.createElement('link')
         stylesheet.rel = 'stylesheet'
-        stylesheet.href = sitePath(`legacy/${page}.css`)
+        stylesheet.href = sitePath(`legacy/${page}.css${legacyQuery}`)
         stylesheet.dataset.legacyPage = page
         document.head.appendChild(stylesheet)
         flushSync(() => setMarkup(html))
@@ -86,7 +88,7 @@ export function LegacyPage({ page }) {
             }
           }
           script = document.createElement('script')
-          script.src = sitePath(`legacy/${page}.js`)
+          script.src = sitePath(`legacy/${page}.js${legacyQuery}`)
           script.dataset.legacyPage = page
           script.onload = () => {
             if (page === 'portal') {

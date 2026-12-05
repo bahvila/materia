@@ -338,39 +338,47 @@
 
     <!-- MODAL 2: CONFIGURAR SIMULADO -->
     <div id="modal-config-simulado" class="modal-overlay">
-        <div class="modal-marrom-padrao">
+        <div class="modal-marrom-padrao modal-config-simulado">
             <button class="btn-header-entrar" style="position:absolute; top:18px; right:18px; height:32px; padding:0 12px;" onclick="fecharModal('modal-config-simulado')">X</button>
             <h2 id="titulo-config-modal" style="text-align:center; margin:0; font-size:28px;">Simulado X</h2>
+            <p class="modal-config-subtitulo">Simulados com blocos sorteiam até 20 questões por bloco, em sequência.</p>
 
-            <div class="grid-modos-simulado">
-                <div class="card-branco-modo">
-                    <div>
-                        <h3>Modo Banca</h3>
-                        <p style="font-size:14px; font-weight:500;">Simula as condições reais de um concurso.</p>
-                        <ul style="font-size:14px; line-height:1.9; padding-left:20px;">
-                            <li id="txt-banca-questoes"><strong>20 Questões</strong> aleatórias</li>
-                            <li id="txt-banca-tempo">Tempo de <strong>60 min</strong></li>
-                            <li>Gabarito oculto</li>
-                        </ul>
+            <div id="grid-modos-simulado" class="grid-modos-simulado">
+                <div id="card-modo-prova" class="card-branco-modo">
+                    <div class="modo-card-body">
+                        <h3>Modo Prova</h3>
+                        <div class="modo-prova-conteudo">
+                            <div id="modo-prova-texto-padrao" class="modo-prova-texto-padrao">
+                                <p style="font-size:14px; font-weight:500; margin-top:0;">Simula as condições reais de um concurso.</p>
+                                <ul style="font-size:14px; line-height:1.9; padding-left:20px; margin-bottom:0;">
+                                    <li>Questões aleatórias</li>
+                                    <li id="txt-banca-tempo">Tempo de <strong>60 min</strong></li>
+                                    <li>Gabarito oculto</li>
+                                </ul>
+                            </div>
+                            <p id="modo-prova-texto-custom" class="modo-prova-texto-custom" hidden></p>
+                        </div>
                     </div>
-                    <button class="btn-marrom" style="width:100%; justify-content:center; margin-top:20px;" onclick="iniciarExecucaoSimulado('banca')">INICIAR</button>
+                    <button class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('banca')">INICIAR</button>
                 </div>
 
-                <div class="card-branco-modo">
-                    <div>
+                <div id="card-modo-personalizado" class="card-branco-modo">
+                    <div class="modo-card-body">
                         <h3>Personalizado</h3>
-                        <label style="font-size:13px; font-weight:700; display:block; margin-bottom:5px;">Quantidade de questões</label>
-                        <input type="number" id="cfg-qtd-questoes" value="10" min="1" max="50" style="width:100%; padding:9px; border-radius:8px; border:1.5px solid var(--marrom-header); margin-bottom:14px; font-weight:700;">
+                        <div class="modo-personalizado-conteudo">
+                            <label class="modal-field-label" for="cfg-qtd-questoes">Quantidade de questões (simulados sem blocos)</label>
+                            <input class="modal-number-input" type="number" id="cfg-qtd-questoes" value="10" min="1" max="50">
 
-                        <label style="font-size:13px; font-weight:700; display:block; margin-bottom:5px;">Tempo de prova (minutos)</label>
-                        <input type="number" id="cfg-tempo-prova" value="10" min="0" style="width:100%; padding:9px; border-radius:8px; border:1.5px solid var(--marrom-header); margin-bottom:14px; font-weight:700;">
+                            <label class="modal-field-label" for="cfg-tempo-prova">Tempo de prova (minutos)</label>
+                            <input class="modal-number-input" type="number" id="cfg-tempo-prova" value="10" min="0">
 
-                        <label style="display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:700; cursor:pointer; margin-top:8px;">
-                            <span>Gabarito instantâneo</span>
-                            <input type="checkbox" id="cfg-gabarito-imediato" checked style="width:20px; height:20px; accent-color:var(--marrom-header);">
-                        </label>
+                            <label class="modal-checkbox-label">
+                                <span>Gabarito instantâneo</span>
+                                <input type="checkbox" id="cfg-gabarito-imediato" checked>
+                            </label>
+                        </div>
                     </div>
-                    <button class="btn-marrom" style="width:100%; justify-content:center; margin-top:20px;" onclick="iniciarExecucaoSimulado('personalizado')">INICIAR</button>
+                    <button class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('personalizado')">INICIAR</button>
                 </div>
             </div>
         </div>

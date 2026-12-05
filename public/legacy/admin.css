@@ -97,3 +97,7 @@ textarea { resize: vertical; }
 .admin-checkbox-chip input[type="checkbox"] { width: 16px; height: 16px; padding: 0; margin: 0; flex-shrink: 0; accent-color: var(--marrom-header); cursor: pointer; }
 .admin-checkbox-empty { color: #8a776d; font-size: 12px; font-weight: 600; }
 .admin-filter-hint { margin: 6px 0 0; color: #78665e; font-size: 12px; line-height: 1.4; }
+.admin-mode-config { margin-top: 14px; padding: 13px 15px; border: 1px solid #e3dcd8; border-radius: 11px; background: #fbf9f7; }
+.admin-mode-config .card-description { margin: 4px 0 10px; }
+.admin-toggle-option { display: inline-flex; align-items: center; gap: 9px; margin: 0; color: var(--marrom-header); font-size: 13px; font-weight: 800; cursor: pointer; }
+.admin-toggle-option input[type="checkbox"] { width: 18px; height: 18px; padding: 0; margin: 0; flex-shrink: 0; accent-color: var(--marrom-header); cursor: pointer; }
