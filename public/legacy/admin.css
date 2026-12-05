@@ -101,3 +101,14 @@ textarea { resize: vertical; }
 .admin-mode-config .card-description { margin: 4px 0 10px; }
 .admin-toggle-option { display: inline-flex; align-items: center; gap: 9px; margin: 0; color: var(--marrom-header); font-size: 13px; font-weight: 800; cursor: pointer; }
 .admin-toggle-option input[type="checkbox"] { width: 18px; height: 18px; padding: 0; margin: 0; flex-shrink: 0; accent-color: var(--marrom-header); cursor: pointer; }
+.admin-banks-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eee7e3; }
+.admin-banks-heading { margin-bottom: 12px; padding-bottom: 10px; }
+.admin-banks-heading h4 { margin: 0; color: var(--marrom-header); font-size: 16px; }
+.admin-banks-list { max-height: 280px; }
+.admin-bank-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 11px 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; background: #fff; }
+.admin-bank-meta { min-width: 0; }
+.admin-bank-meta strong { display: block; font-size: 14px; color: var(--marrom-header); overflow-wrap: anywhere; }
+.admin-bank-meta span { font-size: 11px; color: #555; }
+.admin-bank-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-danger-button { padding: 6px 10px; border: 0; border-radius: 6px; background: #C9302C; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.admin-danger-button:disabled { opacity: .45; cursor: not-allowed; }

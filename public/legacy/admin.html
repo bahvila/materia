@@ -37,8 +37,8 @@
           <label for="adm-sim-texto-prova">Texto da caixa do Modo Prova (opcional)</label>
           <textarea id="adm-sim-texto-prova" rows="4" placeholder="Escreva o texto exibido dentro do card Modo Prova. Se deixar vazio, será exibido o texto padrão com o tempo configurado."></textarea>
         </div>
-        <label for="adm-sim-origem">Reutilizar banco de questões de outro simulado</label>
-        <select id="adm-sim-origem" onchange="selecionarOrigemQuestoes()"><option value="">Começar sem questões</option></select>
+        <label for="adm-sim-banco">Selecionar banco de questões</label>
+        <select id="adm-sim-banco" onchange="selecionarBancoQuestoes()"><option value="">Sem banco selecionado</option></select>
         <details class="admin-filters"><summary>Filtros opcionais das questões</summary><div class="admin-form-grid two">
           <div><label>Dificuldade</label><select id="filtro-col-dificuldade"><option value="">Todas</option></select></div><div><label>Assunto</label><select id="filtro-col-assunto"><option value="">Todos</option></select></div>
           <div><label>Subseção</label><select id="filtro-col-subsecao"><option value="">Todas</option></select></div><div><label>Seção</label><select id="filtro-col-secao"><option value="">Todas</option></select></div>
@@ -58,9 +58,25 @@
         <div class="admin-form-grid status-row"><div><label>Status</label><select id="adm-sim-status"><option value="rascunho">Rascunho</option><option value="publicado">Publicado</option><option value="arquivado">Arquivado</option></select></div><button class="btn-marrom" onclick="salvarConfigSimulado()">Salvar simulado</button></div><div id="status-sim" class="status-msg"></div>
       </article>
       <article class="card-admin">
-        <div class="card-heading-row"><div><p>Importação</p><h3>Questões por CSV</h3></div></div><p class="card-description">Salve o simulado antes de importar. Ordem das colunas: enunciado, correta, quatro incorretas, explicação, dificuldade, assunto, subseção, seção, capítulo, módulo e bloco.</p>
-        <div class="admin-form-grid four"><div><label>Simulado</label><select id="adm-csv-simid"><option value="">Selecione...</option></select></div><div><label>Modo</label><select id="adm-csv-mode"><option value="replace">Substituir</option><option value="append">Adicionar</option></select></div><div><label>Codificação</label><select id="adm-csv-encoding"><option value="UTF-8">UTF-8</option><option value="ISO-8859-1">ISO-8859-1</option></select></div><div><label>Arquivo CSV</label><input type="file" id="adm-sim-csv" accept=".csv"></div></div>
+        <div class="card-heading-row"><div><p>Importação</p><h3>Questões por CSV</h3></div></div><p class="card-description">Informe um ID para criar ou atualizar um banco de questões. Ordem das colunas: enunciado, correta, quatro incorretas, explicação, dificuldade, assunto, subseção, seção, capítulo, módulo e bloco.</p>
+        <div class="admin-form-grid four">
+          <div>
+            <label for="adm-csv-bankid">Criar ID de banco de questões</label>
+            <input type="text" id="adm-csv-bankid" list="lista-ids-bancos" maxlength="120" placeholder="Digite o ID do banco">
+            <datalist id="lista-ids-bancos"></datalist>
+          </div>
+          <div><label>Modo</label><select id="adm-csv-mode"><option value="replace">Substituir</option><option value="append">Adicionar</option></select></div>
+          <div><label>Codificação</label><select id="adm-csv-encoding"><option value="UTF-8">UTF-8</option><option value="ISO-8859-1">ISO-8859-1</option></select></div>
+          <div><label>Arquivo CSV</label><input type="file" id="adm-sim-csv" accept=".csv"></div>
+        </div>
         <button class="btn-marrom admin-action-compact" onclick="importarPlanilhaCSV()">Importar questões</button><div id="status-importacao-csv" class="status-msg"></div>
+        <div class="admin-banks-section">
+          <div class="card-heading-row admin-banks-heading">
+            <div><p>Gerenciar bancos</p><h4>Bancos de questões cadastrados</h4></div>
+            <button type="button" class="admin-icon-button" onclick="carregarBancosAdmin()">Atualizar</button>
+          </div>
+          <div id="lista-admin-bancos" class="admin-record-list admin-banks-list">Carregando...</div>
+        </div>
       </article>
       <article class="card-admin admin-list-card"><div class="card-heading-row"><div><p>Catálogo</p><h3>Simulados cadastrados</h3></div><button class="admin-icon-button" onclick="carregarListasAdmin()">Atualizar</button></div><div id="lista-admin-simulados" class="admin-record-list">Carregando...</div></article>
     </section>
@@ -90,11 +106,11 @@
           <h3>Tags cadastradas</h3><div id="lista-admin-tags" class="admin-record-list"></div>
         </article>
         <article class="card-admin">
-          <h3>Vincular tags ao conteúdo</h3>
-          <label for="adm-tag-conteudo">Conteúdo</label><select id="adm-tag-conteudo" onchange="selecionarConteudoTagsAdmin()"><option value="">Selecione...</option></select>
+          <h3>Vincular simulado à tag</h3>
+          <label for="adm-tag-conteudo">Simulado</label><select id="adm-tag-conteudo" onchange="selecionarConteudoTagsAdmin()"><option value="">Selecione...</option></select>
           <p class="card-description">Marque as tags que deseja exibir nos filtros do catálogo.</p>
           <div id="adm-tags-opcoes" class="admin-tag-options"></div>
-          <button id="adm-tags-vincular" class="btn-marrom" onclick="salvarTagsConteudoAdmin()" disabled>Salvar tags do conteúdo</button>
+          <button id="adm-tags-vincular" class="btn-marrom" onclick="salvarTagsConteudoAdmin()" disabled>Salvar tags do simulado</button>
         </article>
       </div>
     </section>

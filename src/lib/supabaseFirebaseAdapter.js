@@ -3,7 +3,7 @@ import { requireSupabase, supabase } from './supabaseClient'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const APOSTILA_COLUMNS = 'id,titulo,slug,subtitulo,descricao,capa_path,preco_centavos,moeda,ano,categoria,tags,total_paginas,paginas_gratis,status,destaque,created_by,created_at,updated_at,published_at'
-const SIMULADO_COLUMNS = 'id,titulo,slug,descricao,imagem_path,categoria,tags,nivel,duracao_minutos,quantidade_questoes,is_premium,status,configuracao,created_by,created_at,updated_at,published_at'
+const SIMULADO_COLUMNS = 'id,titulo,slug,descricao,imagem_path,categoria,tags,nivel,duracao_minutos,quantidade_questoes,question_bank_id,is_premium,status,configuracao,created_by,created_at,updated_at,published_at'
 
 class DocumentSnapshot {
   constructor(id, value) {
@@ -105,6 +105,7 @@ function simuladoFromRow(row) {
     capaUrl: storagePublicUrl('apostila-capas', row.imagem_path),
     questoes_banca: row.quantidade_questoes ?? row.questoes?.length ?? config.questoes_banca ?? 20,
     tempo_banca: row.duracao_minutos || config.tempo_banca || 60,
+    questionBankId: row.question_bank_id || null,
     filtros: config.filtros || {},
     incluirModoPersonalizado: config.incluir_modo_personalizado !== false,
     textoModoProva: typeof config.texto_modo_prova === 'string' ? config.texto_modo_prova : '',

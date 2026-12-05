@@ -6,6 +6,9 @@
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
         let bancoQuestoes = [];
+        let bancoQuestoesLegado = [];
+        let bancosQuestoesAdmin = [];
+        let simuladosAdminCache = [];
         let configuracaoSimulado = {};
         let requisicaoOrigem = 0;
         let carregandoOrigem = false;
@@ -132,6 +135,7 @@
                 boxLogado.style.display = 'flex';
                 document.getElementById('label-email-admin').innerText = user.email;
                 carregarListasAdmin();
+                carregarBancosAdmin();
                 carregarCuponsNoAdmin();
                 carregarTagsAdmin();
                 carregarTagsFormularioAdmin('simulado');
@@ -147,24 +151,45 @@
                 .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         }
 
+        function escaparHtml(texto) {
+            return String(texto ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#39;');
+        }
+
         async function carregarBancoQuestoes(id) {
             const { data, error } = await window.supabase.rpc('get_simulado_question_bank', { simulado_id: id });
             if (error) throw error;
             return data || [];
         }
 
-        async function selecionarOrigemQuestoes() {
-            const select = document.getElementById('adm-sim-origem');
+        async function carregarQuestoesDoBanco(bankId) {
+            const { data, error } = await window.supabase
+                .from('question_banks')
+                .select('questoes')
+                .eq('id', bankId)
+                .single();
+            if (error) throw error;
+            return data?.questoes || [];
+        }
+
+        async function selecionarBancoQuestoes() {
+            const select = document.getElementById('adm-sim-banco');
             const token = ++requisicaoOrigem;
             carregandoOrigem = true;
             preencherFiltrosQuestoes();
             try {
-                const questoes = select.value ? await carregarBancoQuestoes(select.value) : [];
+                const questoes = select.value
+                    ? await carregarQuestoesDoBanco(select.value)
+                    : bancoQuestoesLegado;
                 if (token === requisicaoOrigem) preencherFiltrosQuestoes(questoes);
             } catch (error) {
                 if (token === requisicaoOrigem) {
                     select.value = '';
-                    mostrarToast('error', error.message, { title: 'Erro ao carregar questões' });
+                    mostrarToast('error', error.message, { title: 'Erro ao carregar banco de questões' });
                 }
             } finally {
                 if (token === requisicaoOrigem) carregandoOrigem = false;
@@ -292,9 +317,10 @@
         function novoSimulado() {
             requisicaoOrigem++;
             carregandoOrigem = false;
+            bancoQuestoesLegado = [];
             configuracaoSimulado = {};
-            document.getElementById('adm-sim-origem').value = '';
-            document.getElementById('adm-sim-origem').disabled = false;
+            const selectBanco = document.getElementById('adm-sim-banco');
+            if (selectBanco) selectBanco.value = '';
             [...document.getElementById('adm-sim-tags').options].forEach(option => { option.selected = false; });
             document.getElementById('adm-sim-id').value = '';
             document.getElementById('adm-sim-titulo').value = '';
@@ -335,6 +361,7 @@
 
             const incluirModoPersonalizado = document.getElementById('adm-sim-modo-personalizado')?.checked !== false;
             const textoModoProva = (document.getElementById('adm-sim-texto-prova')?.value || '').trim();
+            const questionBankId = document.getElementById('adm-sim-banco')?.value || null;
             const novaConfiguracao = {
                 ...configuracaoSimulado,
                 filtros: filtrosSelecionados(),
@@ -349,8 +376,9 @@
                 imagem_path: document.getElementById('adm-sim-capa').value.trim(),
                 duracao_minutos: Number(document.getElementById('adm-sim-tempo').value) || 60,
                 status: document.getElementById('adm-sim-status').value,
+                question_bank_id: questionBankId,
                 configuracao: novaConfiguracao,
-                ...(!id ? { questoes: bancoQuestoes } : {}),
+                ...(questionBankId ? { questoes: [] } : (!id ? { questoes: [] } : {})),
                 published_at: document.getElementById('adm-sim-status').value === 'publicado' ? new Date().toISOString() : null,
                 updated_at: new Date().toISOString(),
             };
@@ -360,13 +388,12 @@
             const { data, error } = await query;
             if (error) return mostrarToast('error', error.message, { title: 'Erro ao salvar simulado' });
             configuracaoSimulado = novaConfiguracao;
+            if (questionBankId) bancoQuestoesLegado = [];
             document.getElementById('adm-sim-id').value = data.id;
             document.getElementById('adm-sim-slug').value = slug;
-            document.getElementById('adm-sim-origem').disabled = true;
-            document.getElementById('adm-csv-simid').dataset.preferred = data.id;
             definirStatus('status-sim', 'Simulado salvo com sucesso.');
             mostrarToast('success', `O simulado “${titulo}” foi ${id ? 'atualizado' : 'criado'} com sucesso.`, { title: id ? 'Simulado atualizado' : 'Simulado criado' });
-            await Promise.all([carregarListasAdmin(), carregarTagsAdmin()]);
+            await Promise.all([carregarListasAdmin(), carregarBancosAdmin(), carregarTagsAdmin()]);
             sincronizarPortal('simulados');
         }
 
@@ -374,15 +401,23 @@
             const { data, error } = await window.supabase.from('simulados').select(window.materiaContent.simuladoColumns).eq('id', id).single();
             if (error) return mostrarToast('error', error.message, { title: 'Erro ao carregar simulado' });
             try {
-                data.questoes = await carregarBancoQuestoes(data.id);
+                data.questoes = data.question_bank_id
+                    ? await carregarQuestoesDoBanco(data.question_bank_id)
+                    : await carregarBancoQuestoes(data.id);
             } catch (error) {
                 return mostrarToast('error', error.message, { title: 'Erro ao carregar questões' });
             }
             requisicaoOrigem++;
             carregandoOrigem = false;
             configuracaoSimulado = data.configuracao || {};
-            document.getElementById('adm-sim-origem').value = '';
-            document.getElementById('adm-sim-origem').disabled = true;
+            bancoQuestoesLegado = data.question_bank_id ? [] : (data.questoes || []);
+            const selectBanco = document.getElementById('adm-sim-banco');
+            if (selectBanco) {
+                if (data.question_bank_id && ![...selectBanco.options].some(opt => opt.value === data.question_bank_id)) {
+                    selectBanco.add(new Option(data.question_bank_id, data.question_bank_id));
+                }
+                selectBanco.value = data.question_bank_id || '';
+            }
             await carregarTagsFormularioAdmin('simulado', data.tags || []);
             document.getElementById('adm-sim-id').value = data.id;
             document.getElementById('adm-sim-titulo').value = data.titulo;
@@ -398,18 +433,155 @@
             if (Object.keys(filtrosSelecionados()).length > 0) {
                 document.querySelector('.admin-filters')?.setAttribute('open', '');
             }
-            document.getElementById('adm-csv-simid').value = data.id;
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderizarListaBancosAdmin() {
+            const lista = document.getElementById('lista-admin-bancos');
+            const selectBanco = document.getElementById('adm-sim-banco');
+            const datalist = document.getElementById('lista-ids-bancos');
+
+            if (selectBanco) {
+                const atual = selectBanco.dataset.preferred || selectBanco.value;
+                delete selectBanco.dataset.preferred;
+                selectBanco.replaceChildren(
+                    new Option('Sem banco selecionado', ''),
+                    ...bancosQuestoesAdmin.map(banco =>
+                        new Option(`${banco.id} · ${banco.quantidade_questoes || 0} questões`, banco.id)
+                    )
+                );
+                selectBanco.value = bancosQuestoesAdmin.some(banco => banco.id === atual) ? atual : '';
+            }
+
+            if (datalist) {
+                datalist.replaceChildren(...bancosQuestoesAdmin.map(banco => {
+                    const option = document.createElement('option');
+                    option.value = banco.id;
+                    return option;
+                }));
+            }
+
+            if (!lista) return;
+            lista.replaceChildren();
+            if (!bancosQuestoesAdmin.length) {
+                const vazio = document.createElement('p');
+                vazio.style.color = '#777';
+                vazio.textContent = 'Nenhum banco de questões cadastrado. Informe um ID acima e importe um CSV.';
+                lista.appendChild(vazio);
+                return;
+            }
+
+            bancosQuestoesAdmin.forEach(banco => {
+                const vinculados = simuladosAdminCache.filter(sim => sim.question_bank_id === banco.id);
+                const item = document.createElement('div');
+                item.className = 'admin-bank-item';
+
+                const meta = document.createElement('div');
+                meta.className = 'admin-bank-meta';
+                const titulo = document.createElement('strong');
+                titulo.textContent = banco.id;
+                const detalhe = document.createElement('span');
+                const qtd = banco.quantidade_questoes || 0;
+                const uso = vinculados.length
+                    ? `vinculado a ${vinculados.length} simulado${vinculados.length > 1 ? 's' : ''}`
+                    : 'sem simulados vinculados';
+                detalhe.textContent = `${qtd} questões · ${uso}`;
+                meta.append(titulo, detalhe);
+
+                const acoes = document.createElement('div');
+                acoes.className = 'admin-bank-actions';
+
+                const btnUsar = document.createElement('button');
+                btnUsar.type = 'button';
+                btnUsar.className = 'admin-secondary-button';
+                btnUsar.textContent = 'Atualizar CSV';
+                btnUsar.onclick = () => usarBancoNaImportacao(banco.id);
+
+                const btnExcluir = document.createElement('button');
+                btnExcluir.type = 'button';
+                btnExcluir.className = 'admin-danger-button';
+                btnExcluir.textContent = 'Excluir';
+                btnExcluir.onclick = () => excluirBancoQuestoes(banco.id);
+
+                acoes.append(btnUsar, btnExcluir);
+                item.append(meta, acoes);
+                lista.appendChild(item);
+            });
+        }
+
+        async function carregarBancosAdmin() {
+            const lista = document.getElementById('lista-admin-bancos');
+            const { data, error } = await window.supabase
+                .from('question_banks')
+                .select('id,quantidade_questoes,updated_at')
+                .order('id');
+            if (error) {
+                bancosQuestoesAdmin = [];
+                if (lista) {
+                    lista.replaceChildren();
+                    const p = document.createElement('p');
+                    p.style.color = '#C9302C';
+                    p.textContent = error.message;
+                    lista.appendChild(p);
+                }
+                return;
+            }
+            bancosQuestoesAdmin = data || [];
+            renderizarListaBancosAdmin();
+        }
+
+        function usarBancoNaImportacao(bankId) {
+            const input = document.getElementById('adm-csv-bankid');
+            if (!input) return;
+            input.value = bankId;
+            input.removeAttribute('aria-invalid');
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('adm-sim-csv')?.focus();
+        }
+
+        async function excluirBancoQuestoes(bankId) {
+            const vinculados = simuladosAdminCache.filter(sim => sim.question_bank_id === bankId);
+            if (vinculados.length) {
+                mostrarToast(
+                    'warning',
+                    `Este banco está vinculado a ${vinculados.length} simulado(s). Troque o banco ou exclua esses simulados antes de removê-lo.`,
+                    { title: 'Banco em uso' }
+                );
+                return;
+            }
+            const confirmado = await confirmarAcao({
+                title: 'Excluir banco de questões?',
+                message: `O banco “${bankId}” e todas as suas questões serão removidos permanentemente. Esta ação não pode ser desfeita.`,
+                confirmLabel: 'Excluir banco',
+                tone: 'danger'
+            });
+            if (!confirmado) return;
+            const { error } = await window.supabase.from('question_banks').delete().eq('id', bankId);
+            if (error) {
+                const msg = error.code === '23503'
+                    ? 'Este banco ainda está vinculado a um simulado cadastrado.'
+                    : error.message;
+                return mostrarToast('error', msg, { title: 'Erro ao excluir banco' });
+            }
+            const selectBanco = document.getElementById('adm-sim-banco');
+            if (selectBanco && selectBanco.value === bankId) {
+                selectBanco.value = '';
+                preencherFiltrosQuestoes(bancoQuestoesLegado);
+            }
+            const inputCsv = document.getElementById('adm-csv-bankid');
+            if (inputCsv && inputCsv.value.trim() === bankId) inputCsv.value = '';
+            mostrarToast('success', `O banco “${bankId}” foi excluído.`, { title: 'Banco excluído' });
+            await carregarBancosAdmin();
         }
 
         async function carregarListasAdmin() {
             const divSim = document.getElementById('lista-admin-simulados');
 
-            // 2. Simulados são uma única tabela; as questões ficam no JSONB `questoes`.
             const { data: simulados, error: erroSimulados } = await window.supabase
-                .from('simulados').select('id,slug,titulo,descricao,status,quantidade_questoes,configuracao').order('created_at', { ascending: false });
+                .from('simulados').select('id,slug,titulo,descricao,status,quantidade_questoes,question_bank_id,configuracao').order('created_at', { ascending: false });
+            simuladosAdminCache = simulados || [];
             if (erroSimulados) {
-                divSim.innerHTML = `<p style="color:#C9302C;">${erroSimulados.message}</p>`;
+                divSim.innerHTML = `<p style="color:#C9302C;">${escaparHtml(erroSimulados.message)}</p>`;
             } else if (!simulados.length) {
                 divSim.innerHTML = "<p style='color:#777;'>Nenhum simulado cadastrado. Use o formulário acima para criar o primeiro.</p>";
             } else {
@@ -421,13 +593,14 @@
                         .map(([campo, valor]) => `${campo}: ${Array.isArray(valor) ? valor.join(', ') : valor}`)
                         .join(' | ');
                     const modoResumo = simulado.configuracao?.incluir_modo_personalizado === false ? 'Somente Modo Prova' : '';
+                    const bancoResumo = simulado.question_bank_id ? `Banco: ${escaparHtml(simulado.question_bank_id)}` : '';
                     return `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};">
                         <div>
-                            <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/${simulado.slug}</span><br>
-                            <strong style="font-size:15px;">${simulado.titulo}</strong>${simulado.descricao ? ` <span style="color:#555;">— ${simulado.descricao}</span>` : ''}<br>
-                            <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${modoResumo ? ` · <span style="font-size:11px; color:#57433a; font-weight:700;">${modoResumo}</span>` : ''}${filtrosAtivos ? ` · <span style="font-size:11px;">${filtrosAtivos}</span>` : ''}<br>
-                            <span style="font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;">${publicado ? '● Publicado' : `○ ${simulado.status}`}</span>
+                            <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/${escaparHtml(simulado.slug)}</span><br>
+                            <strong style="font-size:15px;">${escaparHtml(simulado.titulo)}</strong>${simulado.descricao ? ` <span style="color:#555;">— ${escaparHtml(simulado.descricao)}</span>` : ''}<br>
+                            <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${bancoResumo ? ` · <span style="font-size:11px; color:#46352E; font-weight:700;">${bancoResumo}</span>` : ''}${modoResumo ? ` · <span style="font-size:11px; color:#57433a; font-weight:700;">${modoResumo}</span>` : ''}${filtrosAtivos ? ` · <span style="font-size:11px;">${escaparHtml(filtrosAtivos)}</span>` : ''}<br>
+                            <span style="font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;">${publicado ? '● Publicado' : `○ ${escaparHtml(simulado.status)}`}</span>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
                             <button onclick="editarSimuladoNaCaixa('${simulado.id}')" style="padding:6px 10px; border-radius:6px; border:1px solid var(--marrom-header); background:#fff; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;">Editar</button>
@@ -437,19 +610,7 @@
                     </div>`;
                 }).join('');
             }
-            const csvSelect = document.getElementById('adm-csv-simid');
-            if (csvSelect) {
-                const atualizar = (select, placeholder, atual) => {
-                    select.replaceChildren(new Option(placeholder, ''), ...(simulados || []).map(sim =>
-                        new Option(`${sim.titulo} · ${sim.descricao || sim.slug}`, sim.id)
-                    ));
-                    select.value = (simulados || []).some(sim => sim.id === atual) ? atual : '';
-                };
-                atualizar(csvSelect, 'Selecione um simulado cadastrado', csvSelect.dataset.preferred || csvSelect.value);
-                delete csvSelect.dataset.preferred;
-                const origem = document.getElementById('adm-sim-origem');
-                atualizar(origem, 'Começar sem questões', origem.value);
-            }
+            renderizarListaBancosAdmin();
         }
 
         async function alternarPublicacaoSimulado(id, statusAtual) {
@@ -476,7 +637,7 @@
             if (error) return mostrarToast('error', error.message, { title: 'Erro ao excluir simulado' });
             mostrarToast('success', `O simulado “${titulo}” foi excluído.`, { title: 'Simulado excluído' });
             if (document.getElementById('adm-sim-id').value === id) novoSimulado();
-            await Promise.all([carregarListasAdmin(), carregarTagsAdmin()]);
+            await Promise.all([carregarListasAdmin(), carregarBancosAdmin(), carregarTagsAdmin()]);
             sincronizarPortal('simulados');
         }
 
@@ -632,6 +793,7 @@ function alternarCamposTipoCupomAdmin() {
 
         window.addEventListener('DOMContentLoaded', () => {
             carregarListasAdmin();
+            carregarBancosAdmin();
             carregarCuponsNoAdmin();
         });
 
@@ -639,13 +801,14 @@ function alternarCamposTipoCupomAdmin() {
 
         async function importarPlanilhaCSV() {
             if (importandoCSV) return;
-            if (!validarCamposObrigatorios([['adm-csv-simid', 'Simulado'], ['adm-sim-csv', 'Arquivo CSV']])) return;
+            if (!validarCamposObrigatorios([['adm-csv-bankid', 'ID do banco de questões'], ['adm-sim-csv', 'Arquivo CSV']])) return;
             const input = document.getElementById('adm-sim-csv');
-            const simId = document.getElementById('adm-csv-simid').value;
+            const bankId = document.getElementById('adm-csv-bankid').value.trim();
             const mode = document.getElementById('adm-csv-mode').value;
             const encoding = document.getElementById('adm-csv-encoding').value;
             const status = document.getElementById('status-importacao-csv');
-            if (!input.files.length || !simId) return mostrarToast('warning', 'Selecione um simulado e um arquivo CSV.', { title: 'Importação incompleta' });
+            if (!input.files.length || !bankId) return mostrarToast('warning', 'Informe o ID do banco de questões e selecione um arquivo CSV.', { title: 'Importação incompleta' });
+            if (bankId.length > 120) return mostrarToast('warning', 'O ID do banco deve ter no máximo 120 caracteres.', { title: 'ID muito longo' });
 
             importandoCSV = true;
             try {
@@ -660,8 +823,11 @@ function alternarCamposTipoCupomAdmin() {
                     ? linhas[0].findIndex(campo => String(campo).trim().toLowerCase() === 'bloco')
                     : -1;
                 const colunaBloco = indiceBlocoCabecalho >= 0 ? indiceBlocoCabecalho : 13;
-                const { data: simulado, error: loadError } = await window.supabase
-                    .from('simulados').select('id,updated_at').eq('id', simId).single();
+                const { data: bancoExistente, error: loadError } = await window.supabase
+                    .from('question_banks')
+                    .select('id,updated_at,questoes')
+                    .eq('id', bankId)
+                    .maybeSingle();
                 if (loadError) throw loadError;
                 const novasQuestoes = linhas.flatMap((linha, index) => {
                     if (!String(linha[0] || '').trim()) return [];
@@ -696,18 +862,35 @@ function alternarCamposTipoCupomAdmin() {
                     mostrarToast('warning', 'O arquivo não contém questões válidas para importar.', { title: 'Nenhuma questão encontrada' });
                     return;
                 }
-                const bancoAtual = mode === 'append' ? await carregarBancoQuestoes(simId) : [];
+                const bancoAtual = (mode === 'append' && bancoExistente) ? (bancoExistente.questoes || []) : [];
                 const questoes = [...bancoAtual, ...novasQuestoes];
-                status.innerText = `Salvando ${questoes.length} questões...`;
-                const { data: saved, error } = await window.supabase.from('simulados').update({
-                    questoes, updated_at: new Date().toISOString()
-                }).eq('id', simId).eq('updated_at', simulado.updated_at).select('id').maybeSingle();
-                if (error) throw error;
-                if (!saved) throw new Error('O simulado foi alterado durante a importação. Tente novamente.');
-                definirStatus('status-importacao-csv', `${novasQuestoes.length} questões importadas. Total: ${questoes.length}.`);
-                mostrarToast('success', `${novasQuestoes.length} questões foram importadas. O simulado agora possui ${questoes.length}.`, { title: 'Importação concluída' });
-                await carregarListasAdmin();
-                await editarSimuladoNaCaixa(simulado.id);
+                const agora = new Date().toISOString();
+                status.innerText = `Salvando ${questoes.length} questões no banco “${bankId}”...`;
+                if (bancoExistente) {
+                    const { data: saved, error } = await window.supabase
+                        .from('question_banks')
+                        .update({ questoes, updated_at: agora })
+                        .eq('id', bankId)
+                        .eq('updated_at', bancoExistente.updated_at)
+                        .select('id')
+                        .maybeSingle();
+                    if (error) throw error;
+                    if (!saved) throw new Error('O banco de questões foi alterado durante a importação. Tente novamente.');
+                } else {
+                    const { error } = await window.supabase
+                        .from('question_banks')
+                        .insert({ id: bankId, questoes, created_by: auth.currentUser?.uid || null, updated_at: agora });
+                    if (error) throw error;
+                }
+                input.value = '';
+                const selectBanco = document.getElementById('adm-sim-banco');
+                const bancoSelecionadoAtual = selectBanco?.value || '';
+                definirStatus('status-importacao-csv', `Banco “${bankId}” ${bancoExistente ? 'atualizado' : 'criado'}: ${novasQuestoes.length} questões importadas. Total: ${questoes.length}.`);
+                mostrarToast('success', `Banco “${bankId}” salvo com ${questoes.length} questões.`, { title: 'Importação concluída' });
+                await Promise.all([carregarListasAdmin(), carregarBancosAdmin()]);
+                if (bancoSelecionadoAtual === bankId) {
+                    preencherFiltrosQuestoes(questoes, filtrosSelecionados());
+                }
                 sincronizarPortal('simulados');
             } catch (error) {
                 definirStatus('status-importacao-csv', error.message, 'error');
