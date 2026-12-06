@@ -79,7 +79,7 @@
             transition: transform 0.2s, filter 0.2s;
         }
         .btn-header-cupom:hover { transform: scale(1.04); filter: brightness(0.95); }
-        .btn-header-cupom img { height: calc(30px * 1.457); width: auto; display: block; }
+        .btn-header-cupom img { height: 36px; width: auto; display: block; }
 
         .btn-header-entrar, .btn-header-usuario {
             background: #FFFFFF;
