@@ -180,6 +180,15 @@
             });
         }
 
+        function fecharPopoversCabecalho() {
+            const popUsuario = document.getElementById('popover-usuario');
+            const btnUsuario = document.getElementById('btn-usuario-topo');
+            const popCupons = document.getElementById('popover-cupons');
+            popUsuario?.classList.remove('active');
+            btnUsuario?.setAttribute('aria-expanded', 'false');
+            popCupons?.classList.remove('active');
+        }
+
         function togglePopoverUsuario() {
             const popover = document.getElementById('popover-usuario');
             const botao = document.getElementById('btn-usuario-topo');
@@ -187,6 +196,37 @@
             const aberto = popover.classList.toggle('active');
             botao?.setAttribute('aria-expanded', String(aberto));
             document.getElementById('popover-cupons')?.classList.remove('active');
+        }
+
+        if (!window.__portalPopoversListenerBound) {
+            window.__portalPopoversListenerBound = true;
+            document.addEventListener('pointerdown', (event) => {
+                const target = event.target;
+                const popCupons = document.getElementById('popover-cupons');
+                const btnCupons = document.getElementById('btn-cupom-topo');
+                if (
+                    popCupons?.classList.contains('active')
+                    && !popCupons.contains(target)
+                    && !btnCupons?.contains(target)
+                ) {
+                    popCupons.classList.remove('active');
+                }
+
+                const popUsuario = document.getElementById('popover-usuario');
+                const btnUsuario = document.getElementById('btn-usuario-topo');
+                if (
+                    popUsuario?.classList.contains('active')
+                    && !popUsuario.contains(target)
+                    && !btnUsuario?.contains(target)
+                ) {
+                    popUsuario.classList.remove('active');
+                    btnUsuario?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') fecharPopoversCabecalho();
+            });
+            window.addEventListener('blur', fecharPopoversCabecalho);
         }
 
         function abrirPerfilUsuario() {
@@ -309,7 +349,12 @@
         /* SISTEMA DE CUPONS (100% FIRESTORE) */
         function togglePopoverCupons() {
             const pop = document.getElementById('popover-cupons');
-            pop.classList.toggle('active');
+            if (!pop) return;
+            const aberto = pop.classList.toggle('active');
+            if (aberto) {
+                document.getElementById('popover-usuario')?.classList.remove('active');
+                document.getElementById('btn-usuario-topo')?.setAttribute('aria-expanded', 'false');
+            }
             renderizarMeusCupons();
         }
 

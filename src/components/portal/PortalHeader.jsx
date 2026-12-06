@@ -15,8 +15,8 @@ export function PortalHeader() {
     <>
       <div className="header-left">
         <img
-          src={sitePath('/assets/íconemateriamarrom.png')}
-          alt="MATÉRIA"
+          src={sitePath('/assets/logotipo-materia.png')}
+          alt="MATÉRIA edu"
           className="logo-header"
           onClick={() => navigatePortal('simulados')}
         />
@@ -39,7 +39,7 @@ export function PortalHeader() {
       <div className="header-right">
         <img
           id="btn-banner-premium"
-          src={sitePath('/assets/premium.png')}
+          src={sitePath('/assets/materiapremium.png')}
           alt="Matéria Premium"
           className="btn-img-premium"
           onClick={() => callLegacy('abrirModal', 'modal-premium')}
