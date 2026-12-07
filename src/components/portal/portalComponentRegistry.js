@@ -6,13 +6,11 @@ import {
   LogoutModal,
   PaymentModal,
   PaywallModal,
-  PremiumModal,
   ProfileModal,
   SimulationConfigModal,
 } from './PortalModals'
 
 export const portalModalComponents = {
-  'modal-premium': PremiumModal,
   'modal-config-simulado': SimulationConfigModal,
   'modal-paywall': PaywallModal,
   'modal-pagamento': PaymentModal,

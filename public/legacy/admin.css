@@ -112,3 +112,8 @@ textarea { resize: vertical; }
 .admin-bank-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .admin-danger-button { padding: 6px 10px; border: 0; border-radius: 6px; background: #C9302C; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
 .admin-danger-button:disabled { opacity: .45; cursor: not-allowed; }
+.admin-color-config { margin-top: 12px; }
+.admin-color-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-color-controls input[type="color"] { width: 48px; height: 40px; padding: 3px; border-radius: 9px; cursor: pointer; flex: 0 0 auto; }
+.admin-color-controls input[type="text"] { width: 105px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; flex: 0 0 auto; }
+.admin-color-preview { flex: 1 1 180px; min-width: 140px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #d6ccc7; display: flex; align-items: center; color: #fff; font-size: 13px; font-weight: 800; background: linear-gradient(90deg, #604b42 36%, #fff 87%); }

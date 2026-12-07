@@ -3,72 +3,119 @@ import { LegacyButton } from '../ui/LegacyButton'
 import { CloseModalButton, ConfirmationModal } from '../ui/LegacyModal'
 import { callLegacy } from '../../legacy/legacyBridge'
 
-const freeBenefits = [
-  [false, 'Simulados gabaritados'],
-  [false, 'Simulados personalizados'],
-  [false, 'Questões comentadas'],
-  [false, 'Acesso completo a todos os materiais da plataforma'],
+const offerCards = [
+  {
+    id: 'gratis',
+    buttonId: 'btn-plano-gratis',
+    title: 'GRÁTIS',
+    premiumTitle: false,
+    price: '0,00',
+    oldPrice: null,
+    badge: null,
+    cta: 'PLANO ATUAL',
+    validity: '',
+    checkoutArgs: null,
+    features: [
+      ['3 SIMULADOS POR SEMANA', true],
+      ['GABARITO', true],
+      ['QUESTÕES COMENTADAS', false],
+      ['HISTÓRICO DE QUESTÕES', false],
+      ['MODO SIMULADO PERSONALIZADO', false],
+    ],
+  },
+  {
+    id: 'mensal',
+    buttonId: 'btn-plano-mensal',
+    title: 'MENSAL',
+    premiumTitle: true,
+    price: '24,99',
+    oldPrice: null,
+    badge: null,
+    cta: 'ESCOLHER PLANO',
+    validity: 'VÁLIDO POR: 1 MÊS',
+    checkoutArgs: ['Matéria Premium Mensal', '24,99', 'premium', 'mensal'],
+    features: [
+      ['SIMULADOS ILIMITADOS', true],
+      ['GABARITO', true],
+      ['QUESTÕES COMENTADAS', true],
+      ['HISTÓRICO DE QUESTÕES', true],
+      ['MODO SIMULADO PERSONALIZADO', true],
+    ],
+  },
+  {
+    id: 'semestral',
+    buttonId: 'btn-plano-semestral',
+    title: 'SEMESTRAL',
+    premiumTitle: true,
+    price: '99,99',
+    oldPrice: '149,94',
+    badge: '33% OFF',
+    cta: 'ESCOLHER PLANO',
+    validity: 'VÁLIDO POR: 6 MESES',
+    checkoutArgs: ['Matéria Premium Semestral', '99,99', 'premium', 'semestral'],
+    features: [
+      ['SIMULADOS ILIMITADOS', true],
+      ['GABARITO', true],
+      ['QUESTÕES COMENTADAS', true],
+      ['HISTÓRICO DE QUESTÕES', true],
+      ['MODO SIMULADO PERSONALIZADO', true],
+    ],
+  },
 ]
 
-const premiumBenefits = [
-  [true, 'Simulados gabaritados'],
-  [true, 'Simulados ilimitados'],
-  [true, 'Simulados personalizados'],
-  [true, 'Questões comentadas'],
-  [true, 'Acesso completo a todos os materiais da plataforma'],
-]
-
-const premiumPlans = [
-  { id: 'mensal', name: 'Mensal', price: '24,99', period: '/mês' },
-  { id: 'semestral', name: 'Semestral', price: '99,99', period: ' a cada 6 meses' },
-]
-
-function BenefitList({ title, benefits, premium = false }) {
+export function PremiumPage() {
   return (
-    <div className="col-plano">
-      <h3 style={premium ? { fontFamily: "'Cinzel', serif", color: '#382922' } : undefined}>{title}</h3>
-      {benefits.map(([enabled, text]) => (
-        <div className="item-beneficio" key={text}>
-          <span className={`quad-check ${enabled ? 'verde' : 'vermelho'}`}>{enabled ? '✔' : '✖'}</span>
-          {text}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-export function PremiumModal() {
-  return (
-    <div className="modal-caixa-premium">
-      <CloseModalButton modalId="modal-premium" style={{ top: 18, right: 18, height: 32, padding: '0 12px' }} />
-      <div className="grid-premium-layout">
-        <div className="cartao-duplo-planos">
-          <BenefitList title="Free" benefits={freeBenefits} />
-          <BenefitList title="PREMIUM" benefits={premiumBenefits} premium />
-        </div>
-        <div className="coluna-direita-assinatura">
-          <img className="premium-marca-imagem" src={sitePath('/assets/íconemateriapremium.png')} alt="Matéria Premium" />
-          <div id="premium-plan-offers">
-            <div className="premium-plan-actions">
-              {premiumPlans.map(({ id, name, price, period }) => (
-                <LegacyButton
-                  key={id}
-                  className="btn-dourado-assinar premium-plan-button"
-                  onLegacyClick="abrirCheckoutPagamento"
-                  legacyArgs={[`Matéria Premium ${name}`, price, 'premium', id]}
-                >
-                  <strong>{name}</strong>
-                  <span>R$ {price}{period}</span>
-                </LegacyButton>
-              ))}
+    <div className="premium-offers-page">
+      <div className="premium-offers-grid">
+        {offerCards.map((plan) => (
+          <article key={plan.id} className={`premium-plan-card premium-plan-card--${plan.id}`}>
+            <div className={`premium-plan-header${plan.premiumTitle ? ' is-gold' : ''}`}>
+              <h2>{plan.title}</h2>
             </div>
-            <small>Mesmos benefícios Premium. Renovação automática conforme o plano.</small>
-          </div>
-          <div id="premium-plan-current" hidden>
-            <p id="premium-plan-current-name">Premium ativo</p>
-            <LegacyButton className="btn-header-entrar" onLegacyClick="gerenciarAssinatura">Gerenciar assinatura</LegacyButton>
-          </div>
-        </div>
+            <div className="premium-plan-body">
+              {plan.badge && <span className="premium-plan-ribbon">{plan.badge}</span>}
+              <div className="premium-plan-price-wrap">
+                {plan.oldPrice && <span className="premium-plan-old-price">{plan.oldPrice}</span>}
+                <div className="premium-plan-price">
+                  <span className="premium-plan-currency">R$</span>
+                  <span className="premium-plan-amount">{plan.price}</span>
+                </div>
+              </div>
+              <ul className="premium-plan-features">
+                {plan.features.map(([label, included]) => (
+                  <li key={label} className={included ? undefined : 'is-excluded'}>{label}</li>
+                ))}
+              </ul>
+              <div className="premium-plan-footer">
+                {plan.checkoutArgs ? (
+                  <LegacyButton
+                    id={plan.buttonId}
+                    className="premium-plan-cta premium-plan-cta--highlight"
+                    onLegacyClick="abrirCheckoutPagamento"
+                    legacyArgs={plan.checkoutArgs}
+                  >
+                    {plan.cta}
+                  </LegacyButton>
+                ) : (
+                  <button
+                    id={plan.buttonId}
+                    type="button"
+                    className="premium-plan-cta is-current-plan"
+                    disabled
+                  >
+                    {plan.cta}
+                  </button>
+                )}
+                <span className="premium-plan-validity" aria-hidden={!plan.validity}>{plan.validity}</span>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div id="premium-plan-current" className="premium-current-bar" hidden>
+        <p id="premium-plan-current-name">Matéria Premium ativo</p>
+        <LegacyButton className="btn-header-entrar" onLegacyClick="gerenciarAssinatura">Gerenciar assinatura</LegacyButton>
       </div>
     </div>
   )

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { PortalHeader } from '../components/portal/PortalHeader'
+import { PremiumPage } from '../components/portal/PortalModals'
 import { portalModalComponents } from '../components/portal/portalComponentRegistry'
 import { navigatePortal, sectionFromPath } from './portalNavigation'
 import { currentRoute, routeUrl } from './hashedRoutes'
@@ -23,6 +24,7 @@ function mountPortalComponents(container) {
   }
 
   mount(container.querySelector('header'), PortalHeader)
+  mount(container.querySelector('#premium'), PremiumPage)
   Object.entries(portalModalComponents).forEach(([id, Component]) => {
     mount(container.querySelector(`#${id}`), Component)
   })

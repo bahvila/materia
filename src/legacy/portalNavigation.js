@@ -5,6 +5,7 @@ export const portalRoutes = {
   inicio: '/inicio',
   simulados: '/simulados',
   historico: '/historico',
+  premium: '/premium',
   biblioteca: '/biblioteca',
   apostila: '/apostila',
   administrador: '/administrador/simulados',
@@ -14,6 +15,7 @@ const portalTitles = {
   inicio: 'Matéria',
   simulados: 'Simulados online para a ANAC | Matéria',
   historico: 'Histórico de simulados | Matéria',
+  premium: 'Planos Matéria Premium | Matéria',
   biblioteca: 'Biblioteca | Matéria',
   apostila: 'Apostilas | Matéria',
   administrador: 'Administrador | Matéria',
@@ -27,6 +29,7 @@ export function sectionFromPath(pathname = currentRoute()) {
     '/simulado': 'simulados',
     '/simulados': 'simulados',
     '/historico': 'historico',
+    '/premium': 'premium',
     '/apostila': 'apostila',
     '/biblioteca': 'biblioteca',
     '/administrador': 'administrador',
@@ -69,6 +72,10 @@ export function navigatePortal(section, { container = document, historyMode = 'p
     }
   }
   if (target === 'biblioteca') window.renderizarBibliotecaAluno?.()
+  if (target === 'premium') {
+    window.atualizarModalPremium?.()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   document.title = portalTitles[target]
   const destinationPath = target === 'administrador'

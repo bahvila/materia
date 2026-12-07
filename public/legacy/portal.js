@@ -146,10 +146,14 @@
         }
 
         function abrirModal(id) {
-            if (id === 'modal-premium') atualizarModalPremium();
-            document.getElementById(id).classList.add('active');
+            if (id === 'modal-premium') {
+                atualizarModalPremium();
+                mudarSeparador('premium');
+                return;
+            }
+            document.getElementById(id)?.classList.add('active');
         }
-        function fecharModal(id) { document.getElementById(id).classList.remove('active'); }
+        function fecharModal(id) { document.getElementById(id)?.classList.remove('active'); }
 
         function exigirLoginPrimeiro(callbackAcao) {
             if (usuarioAtual) {
@@ -313,12 +317,35 @@
 
         function atualizarModalPremium() {
             const isPremium = perfilFirestore.isPremium === true;
-            document.getElementById('premium-plan-offers').hidden = isPremium;
-            document.getElementById('premium-plan-current').hidden = !isPremium;
-            document.getElementById('premium-plan-current-name').textContent = perfilFirestore.planoAssinado?.nome || 'Premium ativo';
-            if (isPremium && checkoutAtual?.tipo === 'premium' && document.getElementById('modal-pagamento').classList.contains('active')) {
+            const slugAtivo = perfilFirestore.planoAssinado?.slug || '';
+            const btnGratis = document.getElementById('btn-plano-gratis');
+            const btnMensal = document.getElementById('btn-plano-mensal');
+            const btnSemestral = document.getElementById('btn-plano-semestral');
+
+            const configurarBotaoPlano = (botao, ativo, textoPadrao) => {
+                if (!botao) return;
+                botao.textContent = ativo ? 'PLANO ATUAL' : textoPadrao;
+                botao.disabled = ativo;
+                botao.classList.toggle('is-current-plan', ativo);
+                botao.classList.toggle('premium-plan-cta--highlight', !ativo);
+            };
+
+            if (btnGratis) {
+                btnGratis.textContent = isPremium ? 'PLANO GRATUITO' : 'PLANO ATUAL';
+                btnGratis.disabled = true;
+                btnGratis.classList.toggle('is-current-plan', !isPremium);
+            }
+            configurarBotaoPlano(btnMensal, isPremium && slugAtivo !== 'materia-premium-semestral', 'ESCOLHER PLANO');
+            configurarBotaoPlano(btnSemestral, isPremium && slugAtivo === 'materia-premium-semestral', 'ESCOLHER PLANO');
+
+            const currentBox = document.getElementById('premium-plan-current');
+            const currentName = document.getElementById('premium-plan-current-name');
+            if (currentBox) currentBox.hidden = !isPremium;
+            if (currentName) currentName.textContent = perfilFirestore.planoAssinado?.nome || 'Matéria Premium ativo';
+
+            if (isPremium && checkoutAtual?.tipo === 'premium' && document.getElementById('modal-pagamento')?.classList.contains('active')) {
                 fecharModal('modal-pagamento');
-                abrirModal('modal-premium');
+                mudarSeparador('premium');
             }
         }
 
@@ -839,6 +866,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'catalog-card-simulado';
+                if (sim.corCard) button.style.setProperty('--simulado-cor', sim.corCard);
                 const label = document.createElement('span');
                 label.className = 'info';
                 const titulo = document.createElement('strong');
@@ -942,8 +970,10 @@ let aguardandoEscolherApostilaParaCupom = false;
             }).join('');
             container.querySelectorAll('.catalog-card-simulado').forEach((button, index) => {
                 const sim = salvos[index];
+                const detalheSim = listaSimuladosDisponiveis.find(item => item.id === sim.id);
+                if (detalheSim?.corCard) button.style.setProperty('--simulado-cor', detalheSim.corCard);
                 const imagem = button.querySelector('img');
-                const capa = listaSimuladosDisponiveis.find(item => item.id === sim.id)?.capaUrl;
+                const capa = detalheSim?.capaUrl;
                 if (capa) {
                     imagem.onerror = () => imagem.remove();
                     imagem.src = capa;

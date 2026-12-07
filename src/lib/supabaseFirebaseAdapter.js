@@ -109,6 +109,7 @@ function simuladoFromRow(row) {
     filtros: config.filtros || {},
     incluirModoPersonalizado: config.incluir_modo_personalizado !== false,
     textoModoProva: typeof config.texto_modo_prova === 'string' ? config.texto_modo_prova : '',
+    corCard: /^#[0-9a-f]{6}$/i.test(config.cor_card || '') ? config.cor_card : '#604b42',
     ativo: row.status === 'publicado',
     isPremium: row.is_premium,
   }
@@ -132,6 +133,7 @@ function simuladoToRow(value, documentId) {
       filtros: value.filtros || {},
       ...(value.incluirModoPersonalizado !== undefined ? { incluir_modo_personalizado: Boolean(value.incluirModoPersonalizado) } : {}),
       ...(value.textoModoProva !== undefined ? { texto_modo_prova: String(value.textoModoProva || '').trim() } : {}),
+      ...(value.corCard !== undefined ? { cor_card: String(value.corCard || '#604b42').trim() } : {}),
     },
     updated_at: new Date().toISOString(),
   }

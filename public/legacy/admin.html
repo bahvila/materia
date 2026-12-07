@@ -28,6 +28,15 @@
         <div class="admin-form-grid two"><div><label>Título</label><input type="text" id="adm-sim-titulo" placeholder="Ex.: Enfermagem"></div><div><label>Descrição</label><input type="text" id="adm-sim-desc" placeholder="Ex.: Anatomia sistêmica"></div></div>
         <input type="hidden" id="adm-sim-slug">
         <div class="admin-form-grid three"><div><label>URL da capa</label><input type="text" id="adm-sim-capa" placeholder="https://..."></div><div><label>Questões</label><input type="number" id="adm-sim-qtd" value="0" readonly></div><div><label>Tempo (min)</label><input type="number" id="adm-sim-tempo" value="60"></div></div>
+        <div class="admin-color-config">
+          <label for="adm-sim-cor">Cor do card no catálogo (gradiente fixo da esquerda para a direita)</label>
+          <div class="admin-color-controls">
+            <input type="color" id="adm-sim-cor" value="#604b42" aria-label="Selecionar cor do card do simulado">
+            <input type="text" id="adm-sim-cor-hex" value="#604b42" maxlength="7" placeholder="#604b42" aria-label="Código hexadecimal da cor do card">
+            <div id="adm-sim-cor-preview" class="admin-color-preview">Prévia do card</div>
+            <button type="button" class="admin-filter-action" onclick="restaurarCorPadraoSimulado()">Padrão</button>
+          </div>
+        </div>
         <div class="admin-mode-config">
           <label class="admin-toggle-option" for="adm-sim-modo-personalizado">
             <input type="checkbox" id="adm-sim-modo-personalizado" checked>

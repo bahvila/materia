@@ -5,6 +5,7 @@
         const adminSections = ['simulados', 'cupons', 'tags'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
+        const COR_CARD_PADRAO = '#604b42';
         let bancoQuestoes = [];
         let bancoQuestoesLegado = [];
         let bancosQuestoesAdmin = [];
@@ -314,6 +315,43 @@
         });
         preencherFiltrosQuestoes();
 
+        function normalizarCorCard(valor) {
+            const limpa = String(valor || '').trim();
+            return /^#[0-9a-f]{6}$/i.test(limpa) ? limpa.toLowerCase() : COR_CARD_PADRAO;
+        }
+
+        function atualizarPreviewCorSimulado(cor) {
+            const normalizada = normalizarCorCard(cor);
+            const picker = document.getElementById('adm-sim-cor');
+            const hexInput = document.getElementById('adm-sim-cor-hex');
+            const preview = document.getElementById('adm-sim-cor-preview');
+            if (picker && picker.value.toLowerCase() !== normalizada) picker.value = normalizada;
+            if (hexInput && document.activeElement !== hexInput) hexInput.value = normalizada;
+            if (preview) preview.style.background = `linear-gradient(90deg, ${normalizada} 36%, #fff 87%)`;
+        }
+
+        function restaurarCorPadraoSimulado() {
+            const hexInput = document.getElementById('adm-sim-cor-hex');
+            if (hexInput) hexInput.value = COR_CARD_PADRAO;
+            atualizarPreviewCorSimulado(COR_CARD_PADRAO);
+        }
+
+        document.getElementById('adm-sim-cor')?.addEventListener('input', event => {
+            const hexInput = document.getElementById('adm-sim-cor-hex');
+            if (hexInput) hexInput.value = event.target.value;
+            atualizarPreviewCorSimulado(event.target.value);
+        });
+        document.getElementById('adm-sim-cor-hex')?.addEventListener('input', event => {
+            const texto = event.target.value.trim();
+            if (/^#[0-9a-f]{6}$/i.test(texto)) atualizarPreviewCorSimulado(texto);
+        });
+        document.getElementById('adm-sim-cor-hex')?.addEventListener('blur', event => {
+            const normalizada = normalizarCorCard(event.target.value);
+            event.target.value = normalizada;
+            atualizarPreviewCorSimulado(normalizada);
+        });
+        atualizarPreviewCorSimulado(COR_CARD_PADRAO);
+
         function novoSimulado() {
             requisicaoOrigem++;
             carregandoOrigem = false;
@@ -329,6 +367,7 @@
             document.getElementById('adm-sim-capa').value = '';
             document.getElementById('adm-sim-qtd').value = '0';
             document.getElementById('adm-sim-tempo').value = '60';
+            restaurarCorPadraoSimulado();
             document.getElementById('adm-sim-modo-personalizado').checked = true;
             document.getElementById('adm-sim-texto-prova').value = '';
             document.getElementById('adm-sim-status').value = 'rascunho';
@@ -361,12 +400,14 @@
 
             const incluirModoPersonalizado = document.getElementById('adm-sim-modo-personalizado')?.checked !== false;
             const textoModoProva = (document.getElementById('adm-sim-texto-prova')?.value || '').trim();
+            const corCard = normalizarCorCard(document.getElementById('adm-sim-cor')?.value);
             const questionBankId = document.getElementById('adm-sim-banco')?.value || null;
             const novaConfiguracao = {
                 ...configuracaoSimulado,
                 filtros: filtrosSelecionados(),
                 incluir_modo_personalizado: incluirModoPersonalizado,
                 texto_modo_prova: textoModoProva,
+                cor_card: corCard,
             };
             const row = {
                 tags: [...document.getElementById('adm-sim-tags').selectedOptions].map(option => option.value),
@@ -426,6 +467,10 @@
             document.getElementById('adm-sim-capa').value = data.imagem_path || '';
             document.getElementById('adm-sim-qtd').value = (data.questoes || []).length;
             document.getElementById('adm-sim-tempo').value = data.duracao_minutos || 60;
+            const corSalva = normalizarCorCard(data.configuracao?.cor_card);
+            const hexInput = document.getElementById('adm-sim-cor-hex');
+            if (hexInput) hexInput.value = corSalva;
+            atualizarPreviewCorSimulado(corSalva);
             document.getElementById('adm-sim-modo-personalizado').checked = data.configuracao?.incluir_modo_personalizado !== false;
             document.getElementById('adm-sim-texto-prova').value = data.configuracao?.texto_modo_prova || '';
             document.getElementById('adm-sim-status').value = data.status || 'rascunho';
