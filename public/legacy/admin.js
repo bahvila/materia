@@ -2,7 +2,7 @@
         firebase.initializeApp({ provider: "supabase" });
         const db = firebase.firestore();
         const auth = firebase.auth();
-        const adminSections = ['simulados', 'cupons', 'tags'];
+        const adminSections = ['simulados', 'pagina', 'cupons', 'tags'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
         const COR_CARD_PADRAO = '#604b42';
@@ -11,6 +11,11 @@
         let bancosQuestoesAdmin = [];
         let simuladosAdminCache = [];
         let configuracaoSimulado = {};
+        let simuladoPaginaAtual = null;
+        let questoesBancoPagina = [];
+        let questoesFiltradasPagina = [];
+        let questaoTesteSelecionada = null;
+        let requisicaoPaginaSimulado = 0;
         let requisicaoOrigem = 0;
         let carregandoOrigem = false;
         let importandoCSV = false;
@@ -60,7 +65,7 @@
 
         function secaoAdminAtual() {
             try {
-                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|cupons|tags)/);
+                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags)/);
                 if (parentMatch) return parentMatch[1];
             } catch (_) { /* iframe isolado: usa a query local */ }
             const querySection = new URLSearchParams((window.portalCurrentRoute?.() || window.location.search).split('?').pop()).get('section');
@@ -74,6 +79,7 @@
             document.getElementById(`admin-page-${target}`)?.classList.add('active');
             if (target === 'tags') carregarTagsAdmin();
             if (target === 'simulados') carregarTagsFormularioAdmin('simulado');
+            if (target === 'pagina') atualizarSelectSimuladosPagina();
             if (updateAddress && window.parent === window) {
                 window.history.pushState({}, '', window.portalRouteUrl(`/admin?section=${target}`));
             } else if (updateAddress) {
@@ -623,7 +629,7 @@
             const divSim = document.getElementById('lista-admin-simulados');
 
             const { data: simulados, error: erroSimulados } = await window.supabase
-                .from('simulados').select('id,slug,titulo,descricao,status,quantidade_questoes,question_bank_id,configuracao').order('created_at', { ascending: false });
+                .from('simulados').select('id,slug,titulo,descricao,imagem_path,duracao_minutos,status,quantidade_questoes,question_bank_id,configuracao').order('created_at', { ascending: false });
             simuladosAdminCache = simulados || [];
             if (erroSimulados) {
                 divSim.innerHTML = `<p style="color:#C9302C;">${escaparHtml(erroSimulados.message)}</p>`;
@@ -642,13 +648,14 @@
                     return `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};">
                         <div>
-                            <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/${escaparHtml(simulado.slug)}</span><br>
+                            <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/simulado/${escaparHtml(simulado.slug)}</span><br>
                             <strong style="font-size:15px;">${escaparHtml(simulado.titulo)}</strong>${simulado.descricao ? ` <span style="color:#555;">— ${escaparHtml(simulado.descricao)}</span>` : ''}<br>
                             <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${bancoResumo ? ` · <span style="font-size:11px; color:#46352E; font-weight:700;">${bancoResumo}</span>` : ''}${modoResumo ? ` · <span style="font-size:11px; color:#57433a; font-weight:700;">${modoResumo}</span>` : ''}${filtrosAtivos ? ` · <span style="font-size:11px;">${escaparHtml(filtrosAtivos)}</span>` : ''}<br>
                             <span style="font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;">${publicado ? '● Publicado' : `○ ${escaparHtml(simulado.status)}`}</span>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
                             <button onclick="editarSimuladoNaCaixa('${simulado.id}')" style="padding:6px 10px; border-radius:6px; border:1px solid var(--marrom-header); background:#fff; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;">Editar</button>
+                            <button onclick="abrirEditorPaginaSimulado('${simulado.id}')" style="padding:6px 10px; border-radius:6px; border:1px solid #8b7469; background:#fbf9f7; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;">Editar página</button>
                             <button onclick="alternarPublicacaoSimulado('${simulado.id}', '${simulado.status}')" style="padding:6px 10px; border-radius:6px; border:1px solid #888; cursor:pointer; font-weight:700; font-size:12px;">${publicado ? 'Despublicar' : 'Publicar'}</button>
                             <button onclick="excluirSimulado('${simulado.id}', '${simulado.titulo.replace(/'/g, "\\'")}')" style="padding:6px 10px; border-radius:6px; border:none; background:#C9302C; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">Excluir</button>
                         </div>
@@ -656,6 +663,7 @@
                 }).join('');
             }
             renderizarListaBancosAdmin();
+            atualizarSelectSimuladosPagina();
         }
 
         async function alternarPublicacaoSimulado(id, statusAtual) {
@@ -1077,7 +1085,7 @@ async function carregarTagsFormularioAdmin(tipo, selecionadas) {
         definirStatus(tipo === 'apostila' ? 'status-ap' : 'status-sim', error.message, 'error');
     }
 }
-async function alterarTagAdmin(tag, nome, linha) {
+        async function alterarTagAdmin(tag, nome, linha) {
     const novoNome = nome === null ? null : nome.trim().toUpperCase();
     if (novoNome !== null && (!novoNome || novoNome.length > 80)) {
         return definirStatus('status-tags', 'Informe um nome com at\u00e9 80 caracteres.', 'error');
@@ -1102,4 +1110,432 @@ async function alterarTagAdmin(tag, nome, linha) {
     } catch (error) {
         definirStatus('status-tags', error.code === '23505' ? 'J\u00e1 existe uma tag com este nome para este tipo.' : error.message, 'error');
     } finally { controles.forEach(element => { element.disabled = false; }); }
+}
+
+/* =========================================================
+   EDITOR DA PÁGINA PÚBLICA DO SIMULADO (SEO E CONTEÚDO)
+   ========================================================= */
+function urlPublicaSimulado(slug) {
+    const cleanSlug = String(slug || '').trim();
+    if (!cleanSlug) return '';
+    try {
+        const route = window.parent?.portalRouteUrl?.(`/simulado/${cleanSlug}`) || window.portalRouteUrl?.(`/simulado/${cleanSlug}`);
+        if (route) return new URL(route, window.location.origin).href;
+    } catch (_) { /* fallback abaixo */ }
+    return new URL(`/simulado/${encodeURIComponent(cleanSlug)}`, window.location.origin).href;
+}
+
+function resolverCapaPublicaAdmin(imagemPath) {
+    const path = String(imagemPath || '').trim();
+    if (!path) return '';
+    if (/^https?:\/\//i.test(path)) return path;
+    try {
+        return window.supabase.storage.from('apostila-capas').getPublicUrl(path).data?.publicUrl || path;
+    } catch (_) {
+        return path;
+    }
+}
+
+function extrairQuestaoTesteSegura(questao) {
+    if (!questao || typeof questao !== 'object') return null;
+    const meta = questao.metadata && typeof questao.metadata === 'object' ? questao.metadata : {};
+    const enunciado = String(questao.enunciado || meta.Enunciado || meta.enunciado || '').trim();
+    const correta = String(questao.correta || meta.Alternativa_Correta || meta.Correta || meta.correta || '').trim();
+    const incorretas = Array.isArray(questao.incorretas)
+        ? questao.incorretas.map(item => String(item || '').trim()).filter(Boolean)
+        : [
+            meta.Incorreta_1 || meta.incorreta_1 || meta.Incorreta1,
+            meta.Incorreta_2 || meta.incorreta_2 || meta.Incorreta2,
+            meta.Incorreta_3 || meta.incorreta_3 || meta.Incorreta3,
+            meta.Incorreta_4 || meta.incorreta_4 || meta.Incorreta4,
+        ].map(item => String(item || '').trim()).filter(Boolean);
+    const justificativa = String(
+        questao.justificativa || questao.comentario || meta.Explicacao || meta.Justificativa || meta.justificativa || ''
+    ).trim();
+    if (!enunciado || !correta) return null;
+    return {
+        id: String(questao.id || '').trim(),
+        enunciado,
+        correta,
+        incorretas,
+        justificativa,
+    };
+}
+
+function formatarHorasPadrao(minutos) {
+    const total = Number(minutos) || 60;
+    const horas = total / 60;
+    if (Number.isInteger(horas)) return String(horas);
+    return horas.toFixed(1).replace('.', ',');
+}
+
+function formatarTopicosParaEditor(topicos) {
+    if (!Array.isArray(topicos)) return '';
+    return topicos
+        .map(item => {
+            if (typeof item === 'string') return item.trim();
+            if (!item || typeof item !== 'object') return '';
+            const sigla = String(item.sigla || '').trim();
+            const desc = String(item.descricao || '').trim();
+            return sigla && desc ? `${sigla}: ${desc}` : (sigla || desc);
+        })
+        .filter(Boolean)
+        .join('\n');
+}
+
+function lerTopicosDoEditor(texto) {
+    return String(texto || '')
+        .split(/\r?\n/)
+        .map(linha => linha.trim())
+        .filter(Boolean)
+        .map(linha => {
+            const idx = linha.indexOf(':');
+            if (idx > 0 && idx <= 24) {
+                return {
+                    sigla: linha.slice(0, idx).trim(),
+                    descricao: linha.slice(idx + 1).trim(),
+                };
+            }
+            return { sigla: '', descricao: linha };
+        });
+}
+
+function atualizarSelectSimuladosPagina(idPreferido = null) {
+    const select = document.getElementById('adm-pag-simulado');
+    if (!select) return;
+    const atual = idPreferido ?? select.value;
+    select.replaceChildren(
+        new Option('Selecione um simulado...', ''),
+        ...simuladosAdminCache.map(sim =>
+            new Option(`${sim.titulo}${sim.descricao ? ` — ${sim.descricao}` : ''} (/simulado/${sim.slug})`, sim.id)
+        )
+    );
+    if (atual && simuladosAdminCache.some(sim => sim.id === atual)) {
+        select.value = atual;
+    } else if (!atual) {
+        select.value = '';
+    }
+}
+
+async function abrirEditorPaginaSimulado(id) {
+    navegarAdmin('pagina');
+    atualizarSelectSimuladosPagina(id);
+    await selecionarSimuladoPagina();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function atualizarPreviewQuestaoTeste() {
+    const box = document.getElementById('adm-pag-questao-preview');
+    const enunEl = document.getElementById('adm-pag-questao-preview-enunciado');
+    const corretaEl = document.getElementById('adm-pag-questao-preview-correta');
+    const justEl = document.getElementById('adm-pag-questao-preview-justificativa');
+    if (!box) return;
+    if (!questaoTesteSelecionada) {
+        box.hidden = true;
+        return;
+    }
+    box.hidden = false;
+    enunEl.textContent = questaoTesteSelecionada.enunciado;
+    corretaEl.textContent = `Correta: ${questaoTesteSelecionada.correta} (${questaoTesteSelecionada.incorretas.length} incorreta${questaoTesteSelecionada.incorretas.length === 1 ? '' : 's'})`;
+    justEl.textContent = questaoTesteSelecionada.justificativa
+        ? `Justificativa: ${questaoTesteSelecionada.justificativa}`
+        : 'Sem justificativa cadastrada nesta questão.';
+}
+
+function renderizarOpcoesQuestaoTeste() {
+    const select = document.getElementById('adm-pag-questao-select');
+    const hint = document.getElementById('adm-pag-questao-hint');
+    const busca = String(document.getElementById('adm-pag-questao-busca')?.value || '').trim().toLowerCase();
+    if (!select) return;
+
+    const origem = questoesFiltradasPagina.length ? questoesFiltradasPagina : questoesBancoPagina;
+    const filtradas = busca
+        ? origem.filter(q => {
+            const texto = [
+                q.id,
+                q.enunciado || q.metadata?.Enunciado,
+                q.bloco ?? q.metadata?.bloco,
+                q.assunto ?? q.metadata?.assunto,
+            ].join(' ').toLowerCase();
+            return texto.includes(busca);
+        })
+        : origem;
+
+    const limite = 200;
+    const visiveis = filtradas.slice(0, limite);
+    const idAtual = questaoTesteSelecionada?.id || '';
+    if (idAtual && !visiveis.some(q => q.id === idAtual)) {
+        const encontrada = questoesBancoPagina.find(q => q.id === idAtual);
+        if (encontrada) visiveis.unshift(encontrada);
+    }
+
+    select.replaceChildren(new Option('Nenhuma questão de teste selecionada', ''));
+    visiveis.forEach((q, idx) => {
+        const enun = String(q.enunciado || q.metadata?.Enunciado || '').replace(/\s+/g, ' ').trim();
+        const resumo = enun.length > 92 ? `${enun.slice(0, 92)}…` : enun;
+        const bloco = valorTaxonomia(q, 'bloco');
+        const prefixoBloco = bloco ? `[Bloco ${bloco}] ` : '';
+        const idCurto = String(q.id || '').slice(0, 8);
+        select.add(new Option(`#${idx + 1} ${prefixoBloco}${resumo} (${idCurto})`, q.id));
+    });
+
+    if (idAtual && [...select.options].some(opt => opt.value === idAtual)) {
+        select.value = idAtual;
+    } else {
+        select.value = '';
+    }
+
+    if (hint) {
+        if (!origem.length) {
+            hint.textContent = 'Este simulado ainda não possui questões no banco vinculado.';
+        } else if (filtradas.length > limite) {
+            hint.textContent = `Mostrando ${limite} de ${filtradas.length} questões. Use o campo de busca acima para localizar uma questão específica.`;
+        } else {
+            hint.textContent = `${filtradas.length} questão(ões) disponível(is) para seleção.`;
+        }
+    }
+}
+
+function selecionarQuestaoTesteLista() {
+    const select = document.getElementById('adm-pag-questao-select');
+    const idInput = document.getElementById('adm-pag-questao-id');
+    const id = select?.value || '';
+    if (!id) {
+        questaoTesteSelecionada = null;
+        if (idInput) idInput.value = '';
+        atualizarPreviewQuestaoTeste();
+        return;
+    }
+    const encontrada = questoesBancoPagina.find(q => q.id === id);
+    if (!encontrada) return;
+    questaoTesteSelecionada = extrairQuestaoTesteSegura(encontrada);
+    if (idInput) idInput.value = id;
+    atualizarPreviewQuestaoTeste();
+}
+
+function aplicarIdQuestaoTesteManual() {
+    const idInput = document.getElementById('adm-pag-questao-id');
+    const id = String(idInput?.value || '').trim();
+    if (!id) {
+        limparQuestaoTestePagina();
+        return;
+    }
+    const encontrada = questoesBancoPagina.find(q => String(q.id || '').trim() === id);
+    if (!encontrada) {
+        mostrarToast('warning', 'Nenhuma questão com este ID foi encontrada no banco vinculado a este simulado.', { title: 'ID não encontrado' });
+        return;
+    }
+    questaoTesteSelecionada = extrairQuestaoTesteSegura(encontrada);
+    renderizarOpcoesQuestaoTeste();
+    atualizarPreviewQuestaoTeste();
+    mostrarToast('success', 'Questão de teste selecionada pelo ID.', { title: 'Questão localizada' });
+}
+
+function limparQuestaoTestePagina() {
+    questaoTesteSelecionada = null;
+    const select = document.getElementById('adm-pag-questao-select');
+    const idInput = document.getElementById('adm-pag-questao-id');
+    if (select) select.value = '';
+    if (idInput) idInput.value = '';
+    atualizarPreviewQuestaoTeste();
+}
+
+async function selecionarSimuladoPagina() {
+    const select = document.getElementById('adm-pag-simulado');
+    const id = select?.value || '';
+    const token = ++requisicaoPaginaSimulado;
+    const resumoBox = document.getElementById('adm-pag-resumo');
+    const editorBox = document.getElementById('adm-pag-editor');
+    const urlInput = document.getElementById('adm-pag-url');
+    const btnCopiar = document.getElementById('btn-pag-copiar-url');
+    const btnAbrir = document.getElementById('btn-pag-abrir-url');
+    definirStatus('status-pagina-sim');
+
+    if (!id) {
+        simuladoPaginaAtual = null;
+        questoesBancoPagina = [];
+        questoesFiltradasPagina = [];
+        questaoTesteSelecionada = null;
+        if (resumoBox) resumoBox.hidden = true;
+        if (editorBox) editorBox.hidden = true;
+        if (urlInput) urlInput.value = '';
+        if (btnCopiar) btnCopiar.disabled = true;
+        if (btnAbrir) btnAbrir.disabled = true;
+        return;
+    }
+
+    definirStatus('status-pagina-sim', 'Carregando dados e banco de questões...');
+    try {
+        const { data, error } = await window.supabase
+            .from('simulados')
+            .select(window.materiaContent.simuladoColumns)
+            .eq('id', id)
+            .single();
+        if (token !== requisicaoPaginaSimulado) return;
+        if (error) throw error;
+
+        let questoes = [];
+        try {
+            questoes = data.question_bank_id
+                ? await carregarQuestoesDoBanco(data.question_bank_id)
+                : await carregarBancoQuestoes(data.id);
+        } catch (_) {
+            questoes = [];
+        }
+        if (token !== requisicaoPaginaSimulado) return;
+
+        simuladoPaginaAtual = data;
+        questoesBancoPagina = questoes || [];
+        const filtros = Object.entries(data.configuracao?.filtros || {})
+            .filter(([, valor]) => Array.isArray(valor) ? valor.length : Boolean(valor));
+        questoesFiltradasPagina = filtros.length
+            ? questoesBancoPagina.filter(q => filtros.every(([campo, valor]) => correspondeFiltro(q, campo, valor)))
+            : questoesBancoPagina;
+
+        const urlPublica = urlPublicaSimulado(data.slug);
+        if (urlInput) urlInput.value = urlPublica;
+        if (btnCopiar) btnCopiar.disabled = false;
+        if (btnAbrir) btnAbrir.disabled = false;
+
+        const capaImg = document.getElementById('adm-pag-resumo-capa');
+        const capaUrl = resolverCapaPublicaAdmin(data.imagem_path);
+        if (capaImg) {
+            capaImg.hidden = !capaUrl;
+            if (capaUrl) capaImg.src = capaUrl;
+            else capaImg.removeAttribute('src');
+        }
+        document.getElementById('adm-pag-resumo-titulo').textContent = data.titulo || '';
+        document.getElementById('adm-pag-resumo-desc').textContent = data.descricao || 'Sem descrição cadastrada';
+        document.getElementById('adm-pag-resumo-info').textContent = `${data.quantidade_questoes || 0} questões ativas · ${data.duracao_minutos || 60} min · Status: ${data.status}`;
+        if (resumoBox) resumoBox.hidden = false;
+        if (editorBox) editorBox.hidden = false;
+
+        const pagina = data.configuracao?.pagina || {};
+        const blocosDetectados = new Set(
+            (questoesFiltradasPagina.length ? questoesFiltradasPagina : questoesBancoPagina)
+                .map(q => valorTaxonomia(q, 'bloco'))
+                .filter(Boolean)
+        ).size;
+
+        document.getElementById('adm-pag-apresentacao').value = pagina.texto_apresentacao || '';
+        const inputTotal = document.getElementById('adm-pag-total-questoes');
+        const inputBlocos = document.getElementById('adm-pag-blocos');
+        const inputQtdProva = document.getElementById('adm-pag-questoes-prova');
+        const inputHoras = document.getElementById('adm-pag-horas-prova');
+        inputTotal.value = pagina.total_questoes_destaque ?? '';
+        inputTotal.placeholder = `Padrão: ${data.quantidade_questoes || 0}`;
+        inputBlocos.value = pagina.stat_blocos ?? '';
+        inputBlocos.placeholder = `Padrão: ${blocosDetectados || 1}`;
+        inputQtdProva.value = pagina.stat_questoes_prova ?? '';
+        inputQtdProva.placeholder = `Padrão: ${blocosDetectados ? blocosDetectados * 20 : (data.quantidade_questoes || 20)}`;
+        inputHoras.value = pagina.stat_horas_prova ?? '';
+        inputHoras.placeholder = `Padrão: ${formatarHorasPadrao(data.duracao_minutos)}`;
+        document.getElementById('adm-pag-topicos').value = formatarTopicosParaEditor(pagina.topicos_estudo);
+
+        const buscaEl = document.getElementById('adm-pag-questao-busca');
+        if (buscaEl) buscaEl.value = '';
+        const idSalvo = String(pagina.questao_teste_id || pagina.questao_teste?.id || '').trim();
+        const encontradaNoBanco = idSalvo ? questoesBancoPagina.find(q => q.id === idSalvo) : null;
+        questaoTesteSelecionada = encontradaNoBanco
+            ? extrairQuestaoTesteSegura(encontradaNoBanco)
+            : extrairQuestaoTesteSegura(pagina.questao_teste);
+        document.getElementById('adm-pag-questao-id').value = questaoTesteSelecionada?.id || idSalvo;
+        renderizarOpcoesQuestaoTeste();
+        atualizarPreviewQuestaoTeste();
+
+        const depoimentos = Array.isArray(pagina.depoimentos) ? pagina.depoimentos : [];
+        for (let i = 1; i <= 3; i++) {
+            const dep = depoimentos[i - 1] || {};
+            document.getElementById(`adm-pag-dep-nome-${i}`).value = dep.nome || '';
+            document.getElementById(`adm-pag-dep-estrelas-${i}`).value = String(dep.estrelas || 5);
+            document.getElementById(`adm-pag-dep-texto-${i}`).value = dep.texto || '';
+        }
+        definirStatus('status-pagina-sim');
+    } catch (error) {
+        if (token !== requisicaoPaginaSimulado) return;
+        definirStatus('status-pagina-sim', error.message || 'Erro ao carregar página do simulado.', 'error');
+        mostrarToast('error', error.message || 'Não foi possível carregar este simulado.', { title: 'Erro ao carregar' });
+    }
+}
+
+async function salvarPaginaSimulado() {
+    if (!simuladoPaginaAtual) {
+        return mostrarToast('warning', 'Selecione um simulado antes de salvar a página.', { title: 'Simulado obrigatório' });
+    }
+    const id = simuladoPaginaAtual.id;
+    const idManual = String(document.getElementById('adm-pag-questao-id')?.value || '').trim();
+    if (idManual && (!questaoTesteSelecionada || questaoTesteSelecionada.id !== idManual)) {
+        const encontrada = questoesBancoPagina.find(q => String(q.id || '').trim() === idManual);
+        if (encontrada) {
+            questaoTesteSelecionada = extrairQuestaoTesteSegura(encontrada);
+        } else {
+            return mostrarToast('warning', 'O ID informado para a questão de teste não foi encontrado no banco deste simulado.', { title: 'ID de questão inválido' });
+        }
+    }
+
+    const depoimentos = [];
+    for (let i = 1; i <= 3; i++) {
+        const nome = document.getElementById(`adm-pag-dep-nome-${i}`)?.value.trim() || '';
+        const estrelas = Math.min(5, Math.max(1, Number(document.getElementById(`adm-pag-dep-estrelas-${i}`)?.value) || 5));
+        const texto = document.getElementById(`adm-pag-dep-texto-${i}`)?.value.trim() || '';
+        if (nome || texto) depoimentos.push({ nome, estrelas, texto });
+    }
+
+    const pagina = {
+        texto_apresentacao: (document.getElementById('adm-pag-apresentacao')?.value || '').trim(),
+        total_questoes_destaque: (document.getElementById('adm-pag-total-questoes')?.value || '').trim(),
+        stat_blocos: (document.getElementById('adm-pag-blocos')?.value || '').trim(),
+        stat_questoes_prova: (document.getElementById('adm-pag-questoes-prova')?.value || '').trim(),
+        stat_horas_prova: (document.getElementById('adm-pag-horas-prova')?.value || '').trim(),
+        topicos_estudo: lerTopicosDoEditor(document.getElementById('adm-pag-topicos')?.value || ''),
+        questao_teste_id: questaoTesteSelecionada?.id || '',
+        questao_teste: questaoTesteSelecionada || null,
+        depoimentos,
+    };
+
+    const novaConfiguracao = {
+        ...(simuladoPaginaAtual.configuracao || {}),
+        pagina,
+    };
+
+    definirStatus('status-pagina-sim', 'Salvando página do simulado...');
+    const { error } = await window.supabase
+        .from('simulados')
+        .update({
+            configuracao: novaConfiguracao,
+            updated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .select('id')
+        .single();
+    if (error) {
+        definirStatus('status-pagina-sim', error.message, 'error');
+        return mostrarToast('error', error.message, { title: 'Erro ao salvar página' });
+    }
+
+    simuladoPaginaAtual.configuracao = novaConfiguracao;
+    if (document.getElementById('adm-sim-id')?.value === id) {
+        configuracaoSimulado = novaConfiguracao;
+    }
+    definirStatus('status-pagina-sim', 'Página do simulado salva com sucesso.');
+    mostrarToast('success', `Página de “${simuladoPaginaAtual.titulo}” atualizada com sucesso.`, { title: 'Página salva' });
+    await carregarListasAdmin();
+    sincronizarPortal('simulados');
+}
+
+async function copiarUrlPaginaSimulado() {
+    const url = document.getElementById('adm-pag-url')?.value;
+    if (!url) return;
+    try {
+        await navigator.clipboard.writeText(url);
+        mostrarToast('success', 'Link copiado para a área de transferência.', { title: 'URL copiada' });
+    } catch (_) {
+        mostrarToast('info', url, { title: 'URL da página' });
+    }
+}
+
+function abrirUrlPaginaSimulado() {
+    const url = document.getElementById('adm-pag-url')?.value;
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
 }

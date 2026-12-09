@@ -14,6 +14,7 @@
 
   <nav class="admin-navigation" aria-label="Seções administrativas">
     <button class="admin-nav-button active" data-admin-section="simulados" onclick="navegarAdmin('simulados')">Simulados</button>
+    <button class="admin-nav-button" data-admin-section="pagina" onclick="navegarAdmin('pagina')">Página do simulado</button>
     <button class="admin-nav-button" data-admin-section="cupons" onclick="navegarAdmin('cupons')">Cupons</button>
     <button class="admin-nav-button" data-admin-section="tags" onclick="navegarAdmin('tags')">Tags</button>
   </nav>
@@ -88,6 +89,152 @@
         </div>
       </article>
       <article class="card-admin admin-list-card"><div class="card-heading-row"><div><p>Catálogo</p><h3>Simulados cadastrados</h3></div><button class="admin-icon-button" onclick="carregarListasAdmin()">Atualizar</button></div><div id="lista-admin-simulados" class="admin-record-list">Carregando...</div></article>
+    </section>
+
+    <section id="admin-page-pagina" class="admin-page">
+      <div class="admin-page-heading">
+        <div>
+          <p>SEO e apresentação</p>
+          <h2>Página do simulado</h2>
+          <span>Selecione um simulado para personalizar apenas os conteúdos variáveis. Capa, título, descrição e elementos fixos são reaproveitados automaticamente.</span>
+        </div>
+      </div>
+
+      <article class="card-admin">
+        <h3>Selecionar simulado</h3>
+        <div class="admin-form-grid two">
+          <div>
+            <label for="adm-pag-simulado">Simulado cadastrado</label>
+            <select id="adm-pag-simulado" onchange="selecionarSimuladoPagina()">
+              <option value="">Selecione um simulado...</option>
+            </select>
+          </div>
+          <div class="admin-page-url-actions">
+            <label>URL pública (Google / compartilhamento)</label>
+            <div class="admin-page-url-row">
+              <input type="text" id="adm-pag-url" readonly placeholder="Selecione um simulado para ver a URL">
+              <button type="button" id="btn-pag-copiar-url" class="admin-secondary-button" onclick="copiarUrlPaginaSimulado()" disabled>Copiar</button>
+              <button type="button" id="btn-pag-abrir-url" class="admin-secondary-button" onclick="abrirUrlPaginaSimulado()" disabled>Abrir</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="adm-pag-resumo" class="admin-page-summary" hidden>
+          <img id="adm-pag-resumo-capa" alt="">
+          <div class="admin-page-summary-meta">
+            <span class="admin-page-summary-badge">Dados reaproveitados do simulado</span>
+            <strong id="adm-pag-resumo-titulo"></strong>
+            <p id="adm-pag-resumo-desc"></p>
+            <small id="adm-pag-resumo-info"></small>
+          </div>
+        </div>
+      </article>
+
+      <div id="adm-pag-editor" hidden>
+        <article class="card-admin">
+          <h3>Apresentação e números em destaque</h3>
+          <label for="adm-pag-apresentacao">Texto personalizável de apresentação (parágrafos separados por linha em branco)</label>
+          <textarea id="adm-pag-apresentacao" rows="5" placeholder="Prepare-se para a avaliação...&#10;&#10;Pratique, confira suas respostas e identifique os assuntos que precisam de mais atenção."></textarea>
+
+          <p class="card-description" style="margin-top:14px;">Os rótulos “SÃO ... QUESTÕES”, “BLOCOS”, “QUESTÕES” e “HORAS DE PROVA” são fixos na página. Preencha apenas os números abaixo (ou deixe em branco para usar o valor padrão do simulado).</p>
+          <div class="admin-form-grid four">
+            <div>
+              <label for="adm-pag-total-questoes">SÃO [___] QUESTÕES</label>
+              <input type="text" id="adm-pag-total-questoes" maxlength="20" placeholder="Ex.: 1500">
+            </div>
+            <div>
+              <label for="adm-pag-blocos">BLOCOS</label>
+              <input type="text" id="adm-pag-blocos" maxlength="20" placeholder="Ex.: 4">
+            </div>
+            <div>
+              <label for="adm-pag-questoes-prova">QUESTÕES (na prova)</label>
+              <input type="text" id="adm-pag-questoes-prova" maxlength="20" placeholder="Ex.: 80">
+            </div>
+            <div>
+              <label for="adm-pag-horas-prova">HORAS DE PROVA</label>
+              <input type="text" id="adm-pag-horas-prova" maxlength="20" placeholder="Ex.: 2">
+            </div>
+          </div>
+
+          <label for="adm-pag-topicos">O que você vai estudar (um tópico por linha — use “SIGLA: Descrição” para destacar a sigla sublinhada)</label>
+          <textarea id="adm-pag-topicos" rows="5" placeholder="ESS: EMERGÊNCIA, SEGURANÇA E SOBREVIVÊNCIA&#10;RPA: REGULAMENTAÇÃO DA AVIAÇÃO CIVIL E DA PROFISSÃO DO AERONAUTA&#10;PSS: MEDICINA AEROESPACIAL E PRIMEIROS SOCORROS&#10;CGA: CONHECIMENTOS GERAIS DE AERONAVES"></textarea>
+        </article>
+
+        <article class="card-admin">
+          <div class="card-heading-row">
+            <div>
+              <p>Interatividade pública</p>
+              <h3>Questão de teste</h3>
+            </div>
+            <button type="button" class="admin-filter-action" onclick="limparQuestaoTestePagina()">Limpar questão</button>
+          </div>
+          <p class="card-description">Selecione uma questão do banco deste simulado (ou cole o ID dela). Por segurança, apenas esta questão ficará disponível publicamente na página para o visitante testar.</p>
+
+          <div class="admin-form-grid two">
+            <div>
+              <label for="adm-pag-questao-busca">Filtrar questões do banco</label>
+              <input type="search" id="adm-pag-questao-busca" placeholder="Buscar por trecho do enunciado, bloco ou ID..." oninput="renderizarOpcoesQuestaoTeste()">
+            </div>
+            <div>
+              <label for="adm-pag-questao-id">ID da questão (UUID)</label>
+              <div class="admin-page-url-row">
+                <input type="text" id="adm-pag-questao-id" placeholder="Cole o ID da questão ou escolha abaixo">
+                <button type="button" class="admin-secondary-button" onclick="aplicarIdQuestaoTesteManual()">Aplicar ID</button>
+              </div>
+            </div>
+          </div>
+
+          <label for="adm-pag-questao-select">Escolher questão do banco</label>
+          <select id="adm-pag-questao-select" onchange="selecionarQuestaoTesteLista()">
+            <option value="">Nenhuma questão de teste selecionada</option>
+          </select>
+          <p id="adm-pag-questao-hint" class="admin-filter-hint"></p>
+
+          <div id="adm-pag-questao-preview" class="admin-test-question-preview" hidden>
+            <div class="admin-test-question-badge">Prévia da questão de teste selecionada</div>
+            <p id="adm-pag-questao-preview-enunciado"></p>
+            <div id="adm-pag-questao-preview-correta"></div>
+            <div id="adm-pag-questao-preview-justificativa"></div>
+          </div>
+        </article>
+
+        <article class="card-admin">
+          <h3>Depoimentos (3 cards)</h3>
+          <p class="card-description">Personalize os até 3 depoimentos exibidos antes do rodapé. Cards sem texto ficam ocultos automaticamente.</p>
+          <div class="admin-testimonials-grid">
+            <div class="admin-testimonial-editor">
+              <strong>Depoimento 1</strong>
+              <div class="admin-form-grid two">
+                <div><label for="adm-pag-dep-nome-1">Nome</label><input type="text" id="adm-pag-dep-nome-1" maxlength="60" placeholder="Ex.: Rafael J."></div>
+                <div><label for="adm-pag-dep-estrelas-1">Estrelas</label><select id="adm-pag-dep-estrelas-1"><option value="5" selected>5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></div>
+              </div>
+              <label for="adm-pag-dep-texto-1">Texto</label>
+              <textarea id="adm-pag-dep-texto-1" rows="4" placeholder="Escreva o depoimento..."></textarea>
+            </div>
+            <div class="admin-testimonial-editor">
+              <strong>Depoimento 2</strong>
+              <div class="admin-form-grid two">
+                <div><label for="adm-pag-dep-nome-2">Nome</label><input type="text" id="adm-pag-dep-nome-2" maxlength="60" placeholder="Ex.: Mariane D."></div>
+                <div><label for="adm-pag-dep-estrelas-2">Estrelas</label><select id="adm-pag-dep-estrelas-2"><option value="5" selected>5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></div>
+              </div>
+              <label for="adm-pag-dep-texto-2">Texto</label>
+              <textarea id="adm-pag-dep-texto-2" rows="4" placeholder="Escreva o depoimento..."></textarea>
+            </div>
+            <div class="admin-testimonial-editor">
+              <strong>Depoimento 3</strong>
+              <div class="admin-form-grid two">
+                <div><label for="adm-pag-dep-nome-3">Nome</label><input type="text" id="adm-pag-dep-nome-3" maxlength="60" placeholder="Ex.: Lucas M."></div>
+                <div><label for="adm-pag-dep-estrelas-3">Estrelas</label><select id="adm-pag-dep-estrelas-3"><option value="5" selected>5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></div>
+              </div>
+              <label for="adm-pag-dep-texto-3">Texto</label>
+              <textarea id="adm-pag-dep-texto-3" rows="4" placeholder="Escreva o depoimento..."></textarea>
+            </div>
+          </div>
+
+          <button class="btn-marrom" onclick="salvarPaginaSimulado()">Salvar página do simulado</button>
+          <div id="status-pagina-sim" class="status-msg"></div>
+        </article>
+      </div>
     </section>
 
     <section id="admin-page-cupons" class="admin-page">

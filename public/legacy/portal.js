@@ -337,6 +337,8 @@
             }
             configurarBotaoPlano(btnMensal, isPremium && slugAtivo !== 'materia-premium-semestral', 'ESCOLHER PLANO');
             configurarBotaoPlano(btnSemestral, isPremium && slugAtivo === 'materia-premium-semestral', 'ESCOLHER PLANO');
+            configurarBotaoPlano(document.getElementById('btn-detalhe-plano-mensal'), isPremium && slugAtivo !== 'materia-premium-semestral', 'ESCOLHER PLANO');
+            configurarBotaoPlano(document.getElementById('btn-detalhe-plano-semestral'), isPremium && slugAtivo === 'materia-premium-semestral', 'ESCOLHER PLANO');
 
             const currentBox = document.getElementById('premium-plan-current');
             const currentName = document.getElementById('premium-plan-current-name');
@@ -822,6 +824,11 @@ let aguardandoEscolherApostilaParaCupom = false;
                 }
                 renderizarListaSimulados();
                 renderizarSimuladosSalvosNoLobby();
+                if (slugSimuladoPendente) {
+                    const slugParaAbrir = slugSimuladoPendente;
+                    slugSimuladoPendente = null;
+                    abrirDetalheSimuladoPorSlug(slugParaAbrir, { updateHistory: false });
+                }
             } catch (e) {
                 console.error("Erro ao carregar simulados do banco:", e);
             }
@@ -888,22 +895,435 @@ let aguardandoEscolherApostilaParaCupom = false;
             if (!filtrados.length) container.innerHTML = '<p class="catalog-empty">Nenhum simulado encontrado para esta busca.</p>';
         }
 
-        let simuladoDetalhe;
-        function abrirDetalheSimulado(sim) {
+        let simuladoDetalhe = null;
+        let slugSimuladoPendente = null;
+        let estadoQuestaoTesteDetalhe = null;
+        const seoPadraoInicial = {
+            title: document.title,
+            description: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+            ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '',
+            ogDescription: document.querySelector('meta[property="og:description"]')?.getAttribute('content') || '',
+            canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || window.location.origin + '/',
+        };
+
+        function definirMetaTag(seletor, atributo, nome, conteudo) {
+            let el = document.querySelector(seletor);
+            if (!el) {
+                el = document.createElement('meta');
+                el.setAttribute(atributo, nome);
+                document.head.appendChild(el);
+            }
+            el.setAttribute('content', conteudo);
+        }
+
+        function definirCanonical(href) {
+            let link = document.querySelector('link[rel="canonical"]');
+            if (!link) {
+                link = document.createElement('link');
+                link.setAttribute('rel', 'canonical');
+                document.head.appendChild(link);
+            }
+            link.setAttribute('href', href);
+        }
+
+        function atualizarSeoSimulado(sim) {
+            if (!sim) return;
+            const pagina = sim.pagina || {};
+            const tituloBase = sim.tituloVisivel || sim.nome || 'Simulado';
+            const descCurta = sim.descricaoVisivel || '';
+            const tituloSeo = descCurta ? `${tituloBase} — ${descCurta} | Matéria` : `${tituloBase} | Matéria`;
+            const paragrafoIntro = String(pagina.texto_apresentacao || '').split(/\r?\n/).map(p => p.trim()).find(Boolean);
+            const descSeo = (paragrafoIntro || `Pratique com o ${tituloBase}${descCurta ? ` (${descCurta})` : ''} online na Matéria, com gabarito comentado e questão de teste interativa.`).slice(0, 160);
+            const urlCanonica = new URL(window.portalRouteUrl ? window.portalRouteUrl(`/simulado/${sim.id}`) : `/simulado/${encodeURIComponent(sim.id)}`, window.location.origin).href;
+
+            document.title = tituloSeo;
+            definirMetaTag('meta[name="description"]', 'name', 'description', descSeo);
+            definirMetaTag('meta[property="og:title"]', 'property', 'og:title', tituloSeo);
+            definirMetaTag('meta[property="og:description"]', 'property', 'og:description', descSeo);
+            definirMetaTag('meta[property="og:url"]', 'property', 'og:url', urlCanonica);
+            definirMetaTag('meta[property="og:type"]', 'property', 'og:type', 'website');
+            if (sim.capaUrl) {
+                definirMetaTag('meta[property="og:image"]', 'property', 'og:image', new URL(sim.capaUrl, window.location.origin).href);
+            }
+            definirCanonical(urlCanonica);
+
+            let jsonLd = document.getElementById('seo-jsonld-simulado');
+            if (!jsonLd) {
+                jsonLd = document.createElement('script');
+                jsonLd.id = 'seo-jsonld-simulado';
+                jsonLd.type = 'application/ld+json';
+                document.head.appendChild(jsonLd);
+            }
+            jsonLd.textContent = JSON.stringify({
+                '@context': 'https://schema.org',
+                '@type': 'Course',
+                name: descCurta ? `${tituloBase} — ${descCurta}` : tituloBase,
+                description: descSeo,
+                url: urlCanonica,
+                ...(sim.capaUrl ? { image: new URL(sim.capaUrl, window.location.origin).href } : {}),
+                provider: {
+                    '@type': 'Organization',
+                    name: 'Matéria',
+                    url: window.location.origin,
+                },
+            });
+        }
+
+        function restaurarSeoPadrao() {
+            definirMetaTag('meta[name="description"]', 'name', 'description', seoPadraoInicial.description);
+            definirMetaTag('meta[property="og:title"]', 'property', 'og:title', seoPadraoInicial.ogTitle);
+            definirMetaTag('meta[property="og:description"]', 'property', 'og:description', seoPadraoInicial.ogDescription);
+            definirCanonical(seoPadraoInicial.canonical);
+            document.getElementById('seo-jsonld-simulado')?.remove();
+        }
+        window.restaurarSeoPadrao = restaurarSeoPadrao;
+
+        function formatarHorasSimulado(minutos) {
+            const total = Number(minutos) || 60;
+            const horas = total / 60;
+            return Number.isInteger(horas) ? String(horas) : horas.toFixed(1).replace('.', ',');
+        }
+
+        function embaralharDeterministico(itens, sementeTexto) {
+            const lista = [...itens];
+            let seed = 2166136261;
+            const texto = String(sementeTexto || 'materia');
+            for (let i = 0; i < texto.length; i++) {
+                seed ^= texto.charCodeAt(i);
+                seed = Math.imul(seed, 16777619);
+            }
+            for (let i = lista.length - 1; i > 0; i--) {
+                seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+                const j = seed % (i + 1);
+                [lista[i], lista[j]] = [lista[j], lista[i]];
+            }
+            return lista;
+        }
+
+        function desenharQuestaoTesteDetalhe() {
+            const container = document.getElementById('sim-detalhe-teste-alternativas');
+            const dicaEl = document.getElementById('sim-detalhe-teste-dica');
+            const gabaritoEl = document.getElementById('sim-detalhe-teste-gabarito');
+            const corretaEl = document.getElementById('sim-detalhe-teste-correta');
+            const justificativaEl = document.getElementById('sim-detalhe-teste-justificativa');
+            if (!container || !estadoQuestaoTesteDetalhe) return;
+
+            const estado = estadoQuestaoTesteDetalhe;
+            container.replaceChildren();
+            let letraCorreta = 'A';
+
+            estado.opcoes.forEach((alt, idx) => {
+                if (alt.correta) letraCorreta = letrasAlternativas[idx] || String(idx + 1);
+                const row = document.createElement('div');
+                row.className = 'sim-landing-test-row';
+
+                const letra = document.createElement('div');
+                letra.className = 'sim-landing-test-letter';
+                letra.textContent = `${letrasAlternativas[idx] || (idx + 1)})`;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'sim-landing-test-option-btn';
+                btn.textContent = alt.texto;
+                if (estado.respondida) {
+                    btn.disabled = true;
+                    if (alt.correta) btn.classList.add('is-correct');
+                    else if (estado.indiceEscolhido === idx) btn.classList.add('is-incorrect');
+                } else {
+                    btn.onclick = () => responderQuestaoTesteDetalhe(idx);
+                }
+
+                row.append(letra, btn);
+                container.appendChild(row);
+            });
+
+            if (dicaEl) dicaEl.hidden = estado.respondida;
+            if (gabaritoEl) gabaritoEl.hidden = !estado.respondida;
+            if (estado.respondida) {
+                if (corretaEl) corretaEl.textContent = `Alternativa correta: ${letraCorreta}`;
+                if (justificativaEl) justificativaEl.textContent = estado.justificativa || 'Gabarito comentado indisponível para esta questão.';
+            }
+        }
+
+        function renderizarQuestaoTesteDetalhe(questaoTeste) {
+            const secao = document.getElementById('sim-detalhe-teste-secao');
+            const enunciadoEl = document.getElementById('sim-detalhe-teste-enunciado');
+            if (!secao || !enunciadoEl) return;
+
+            const enunciado = String(questaoTeste?.enunciado || '').trim();
+            const correta = String(questaoTeste?.correta || '').trim();
+            const incorretas = Array.isArray(questaoTeste?.incorretas)
+                ? questaoTeste.incorretas.map(item => String(item || '').trim()).filter(Boolean)
+                : [];
+            if (!enunciado || !correta) {
+                estadoQuestaoTesteDetalhe = null;
+                secao.hidden = true;
+                return;
+            }
+
+            const opcoesBase = [
+                { texto: correta, correta: true },
+                ...incorretas.slice(0, 4).map(texto => ({ texto, correta: false })),
+            ];
+            estadoQuestaoTesteDetalhe = {
+                id: questaoTeste.id || enunciado.slice(0, 24),
+                opcoes: embaralharDeterministico(opcoesBase, questaoTeste.id || enunciado),
+                justificativa: String(questaoTeste.justificativa || '').trim(),
+                respondida: false,
+                indiceEscolhido: null,
+            };
+            enunciadoEl.textContent = enunciado;
+            secao.hidden = false;
+            desenharQuestaoTesteDetalhe();
+        }
+
+        function responderQuestaoTesteDetalhe(idx) {
+            if (!estadoQuestaoTesteDetalhe || estadoQuestaoTesteDetalhe.respondida) return;
+            estadoQuestaoTesteDetalhe.respondida = true;
+            estadoQuestaoTesteDetalhe.indiceEscolhido = idx;
+            desenharQuestaoTesteDetalhe();
+        }
+
+        function reiniciarQuestaoTesteDetalhe() {
+            if (!estadoQuestaoTesteDetalhe) return;
+            estadoQuestaoTesteDetalhe.respondida = false;
+            estadoQuestaoTesteDetalhe.indiceEscolhido = null;
+            desenharQuestaoTesteDetalhe();
+        }
+
+        function abrirDetalheSimulado(sim, { updateHistory = true } = {}) {
+            if (!sim) return;
             simuladoDetalhe = sim;
+            const pagina = sim.pagina || {};
+
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.getElementById('simulados')?.classList.add('active');
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.section === 'simulados');
+            });
             document.querySelectorAll('.view-simulado').forEach(view => view.classList.remove('active'));
-            document.getElementById('sim-view-detalhe').classList.add('active');
-            document.getElementById('sim-detalhe-titulo').textContent = sim.tituloVisivel || sim.nome;
-            document.getElementById('sim-detalhe-descricao').textContent = sim.descricaoVisivel;
-            document.getElementById('sim-detalhe-dados').textContent = `${sim.questoes_banca} questões no banco · ${sim.tempo_banca} min`;
+            document.getElementById('sim-view-detalhe')?.classList.add('active');
+
+            const tituloEl = document.getElementById('sim-detalhe-titulo');
+            const descEl = document.getElementById('sim-detalhe-descricao');
+            if (tituloEl) tituloEl.textContent = sim.tituloVisivel || sim.nome || 'Simulado';
+            if (descEl) {
+                descEl.textContent = sim.descricaoVisivel || '';
+                descEl.hidden = !sim.descricaoVisivel;
+            }
+
             const capa = document.getElementById('sim-detalhe-capa');
-            capa.hidden = !sim.capaUrl;
-            if (sim.capaUrl) capa.src = sim.capaUrl;
-            else capa.removeAttribute('src');
+            if (capa) {
+                capa.hidden = !sim.capaUrl;
+                capa.alt = sim.tituloVisivel || sim.nome || '';
+                if (sim.capaUrl) capa.src = sim.capaUrl;
+                else capa.removeAttribute('src');
+            }
+
+            const introEl = document.getElementById('sim-detalhe-apresentacao');
+            if (introEl) {
+                introEl.replaceChildren();
+                const textoIntro = String(pagina.texto_apresentacao || '').trim();
+                const paragrafos = textoIntro
+                    ? textoIntro.split(/\r?\n\s*\r?\n|\r?\n/).map(p => p.trim()).filter(Boolean)
+                    : [];
+                if (paragrafos.length) {
+                    paragrafos.forEach(texto => {
+                        const p = document.createElement('p');
+                        p.textContent = texto;
+                        introEl.appendChild(p);
+                    });
+                } else {
+                    const p = document.createElement('p');
+                    p.textContent = `Pratique com o ${sim.tituloVisivel || sim.nome} com questões organizadas para testar seus conhecimentos, conferir o gabarito e identificar os assuntos que precisam de mais atenção.`;
+                    introEl.appendChild(p);
+                }
+            }
+
+            const blocosFiltro = Array.isArray(sim.filtros?.bloco)
+                ? sim.filtros.bloco.length
+                : (sim.filtros?.bloco ? 1 : 0);
+            const totalQuestoesTexto = String(pagina.total_questoes_destaque || '').trim() || String(sim.questoes_banca || 0);
+            const blocosTexto = String(pagina.stat_blocos || '').trim() || String(blocosFiltro || 1);
+            const questoesProvaTexto = String(pagina.stat_questoes_prova || '').trim() || String(blocosFiltro ? blocosFiltro * 20 : (sim.questoes_banca || 20));
+            const horasProvaTexto = String(pagina.stat_horas_prova || '').trim() || formatarHorasSimulado(sim.tempo_banca);
+
+            const totalEl = document.getElementById('sim-detalhe-total-questoes');
+            const blocosEl = document.getElementById('sim-detalhe-stat-blocos');
+            const qtdProvaEl = document.getElementById('sim-detalhe-stat-questoes');
+            const horasEl = document.getElementById('sim-detalhe-stat-horas');
+            if (totalEl) totalEl.textContent = totalQuestoesTexto;
+            if (blocosEl) blocosEl.textContent = blocosTexto;
+            if (qtdProvaEl) qtdProvaEl.textContent = questoesProvaTexto;
+            if (horasEl) horasEl.textContent = horasProvaTexto;
+
+            const topicosSecao = document.getElementById('sim-detalhe-topicos-secao');
+            const topicosLista = document.getElementById('sim-detalhe-topicos');
+            const topicos = Array.isArray(pagina.topicos_estudo) ? pagina.topicos_estudo : [];
+            if (topicosSecao && topicosLista) {
+                topicosLista.replaceChildren();
+                const validos = topicos.filter(item =>
+                    typeof item === 'string'
+                        ? item.trim()
+                        : (String(item?.sigla || '').trim() || String(item?.descricao || '').trim())
+                );
+                topicosSecao.hidden = !validos.length;
+                validos.forEach(item => {
+                    const li = document.createElement('li');
+                    if (typeof item === 'string') {
+                        const idx = item.indexOf(':');
+                        if (idx > 0 && idx <= 24) {
+                            const code = document.createElement('strong');
+                            code.className = 'sim-topic-code';
+                            code.textContent = item.slice(0, idx).trim();
+                            li.append(code, `: ${item.slice(idx + 1).trim()}`);
+                        } else {
+                            li.textContent = item.trim();
+                        }
+                    } else {
+                        const sigla = String(item.sigla || '').trim();
+                        const desc = String(item.descricao || '').trim();
+                        if (sigla) {
+                            const code = document.createElement('strong');
+                            code.className = 'sim-topic-code';
+                            code.textContent = sigla;
+                            li.append(code, desc ? `: ${desc}` : '');
+                        } else {
+                            li.textContent = desc;
+                        }
+                    }
+                    topicosLista.appendChild(li);
+                });
+            }
+
+            renderizarQuestaoTesteDetalhe(pagina.questao_teste);
+
+            const depSecao = document.getElementById('sim-detalhe-depoimentos-secao');
+            const depGrid = document.getElementById('sim-detalhe-depoimentos-grid');
+            const depoimentos = (Array.isArray(pagina.depoimentos) ? pagina.depoimentos : [])
+                .filter(dep => dep && (String(dep.nome || '').trim() || String(dep.texto || '').trim()))
+                .slice(0, 3);
+            if (depSecao && depGrid) {
+                depGrid.replaceChildren();
+                depSecao.hidden = !depoimentos.length;
+                depoimentos.forEach(dep => {
+                    const card = document.createElement('article');
+                    card.className = 'sim-landing-testimonial-card';
+
+                    const top = document.createElement('div');
+                    top.className = 'sim-landing-testimonial-top';
+                    const nome = document.createElement('strong');
+                    nome.className = 'sim-landing-testimonial-name';
+                    nome.textContent = dep.nome || 'Estudante';
+
+                    const nota = Math.min(5, Math.max(1, Number(dep.estrelas) || 5));
+                    const stars = document.createElement('span');
+                    stars.className = 'sim-landing-testimonial-stars';
+                    stars.setAttribute('aria-label', `${nota} de 5 estrelas`);
+                    for (let i = 1; i <= 5; i++) {
+                        const s = document.createElement('span');
+                        s.textContent = '★';
+                        if (i > nota) s.className = 'is-empty';
+                        stars.appendChild(s);
+                    }
+                    top.append(nome, stars);
+
+                    const texto = document.createElement('p');
+                    texto.className = 'sim-landing-testimonial-text';
+                    texto.textContent = dep.texto || '';
+
+                    card.append(top, texto);
+                    depGrid.appendChild(card);
+                });
+            }
+
+            atualizarModalPremium();
+            atualizarSeoSimulado(sim);
+
+            if (updateHistory && window.portalRouteUrl) {
+                const dest = window.portalRouteUrl(`/simulado/${sim.id}`);
+                if (window.location.pathname + window.location.search + window.location.hash !== dest) {
+                    window.history.pushState({ separador: 'simulados', simuladoSlug: sim.id }, '', dest);
+                }
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function abrirDetalheSimuladoPorSlug(slug, { updateHistory = false } = {}) {
+            const cleanSlug = decodeURIComponent(String(slug || '').trim());
+            if (!cleanSlug) return;
+            const emCache = listaSimuladosDisponiveis.find(s => s.id === cleanSlug || s.uuid === cleanSlug);
+            if (emCache) {
+                abrirDetalheSimulado(emCache, { updateHistory });
+                return;
+            }
+            slugSimuladoPendente = cleanSlug;
+            try {
+                const doc = await db.collection('simulados_info').doc(cleanSlug).get();
+                if (doc.exists) {
+                    const dados = { id: doc.id, ...doc.data() };
+                    if (dados.ativo !== false) {
+                        slugSimuladoPendente = null;
+                        abrirDetalheSimulado(dados, { updateHistory });
+                        return;
+                    }
+                }
+                if (listaSimuladosDisponiveis.length > 0) {
+                    slugSimuladoPendente = null;
+                    mostrarToast('warning', 'Este simulado não foi encontrado ou não está publicado.', { title: 'Simulado indisponível' });
+                    abrirCatalogoSimulados();
+                }
+            } catch (e) {
+                console.error('Erro ao carregar simulado pelo slug:', e);
+            }
+        }
+        window.abrirDetalheSimuladoPorSlug = abrirDetalheSimuladoPorSlug;
+
+        function voltarDoDetalheParaCatalogo() {
+            restaurarSeoPadrao();
+            if (window.portalRouteUrl) {
+                const baseSimulados = window.portalRouteUrl('/simulados');
+                if (window.location.pathname.includes('/simulado/')) {
+                    window.history.pushState({ separador: 'simulados' }, '', baseSimulados);
+                }
+            }
+            abrirCatalogoSimulados();
+        }
+
+        function iniciarSimuladoDoDetalhe() {
+            if (!simuladoDetalhe) return;
+            const sim = simuladoDetalhe;
+            const aviso = document.getElementById('aviso-acao-pendente');
+            if (!usuarioAtual && aviso) {
+                aviso.textContent = `Entre na sua conta para iniciar "${sim.tituloVisivel || sim.nome}" e salvar seu desempenho.`;
+            }
+            exigirLoginPrimeiro(async () => {
+                if (aviso) aviso.textContent = 'Entre para sincronizar simulados, cupons e sua biblioteca.';
+                const info = extrairAreaAssunto(sim.nome);
+                const entrada = {
+                    nome: sim.nome,
+                    id: sim.id,
+                    area: sim.tituloVisivel || info.area,
+                    assunto: sim.descricaoVisivel || info.assunto,
+                    areaLimpa: info.areaLimpa,
+                };
+                const listaAtual = perfilFirestore.simuladosAdicionados || [];
+                if (!listaAtual.some(s => s.id === sim.id)) {
+                    try {
+                        const simuladosAdicionados = [...listaAtual, entrada];
+                        await db.collection('usuarios').doc(usuarioAtual.uid).set({ simuladosAdicionados }, { merge: true });
+                        perfilFirestore.simuladosAdicionados = simuladosAdicionados;
+                        renderizarSimuladosSalvosNoLobby();
+                    } catch (error) {
+                        console.error('Erro ao adicionar simulado automaticamente:', error);
+                    }
+                }
+                fluxoClicarSimuladoParaConfigurar(sim.nome, sim.id);
+            });
         }
 
         function adicionarSimuladoDoDetalhe() {
-            if (simuladoDetalhe) pedirAdicionarSimulado(simuladoDetalhe.nome, simuladoDetalhe.id);
+            iniciarSimuladoDoDetalhe();
         }
 
         function pedirAdicionarSimulado(nome, id) {

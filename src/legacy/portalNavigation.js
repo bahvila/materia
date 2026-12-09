@@ -21,6 +21,14 @@ const portalTitles = {
   administrador: 'Administrador | Matéria',
 }
 
+export function simuladoSlugFromPath(pathname = currentRoute()) {
+  const path = pathname.split('#')[0].split('?')[0].replace(/\/+$/, '') || '/'
+  const match = path.match(/^\/simulado\/([^/]+)$/)
+  if (!match) return null
+  try { return decodeURIComponent(match[1]) }
+  catch { return match[1] }
+}
+
 export function sectionFromPath(pathname = currentRoute()) {
   const path = pathname.split('#')[0].replace(/\/+$/, '') || '/'
   const acceptedRoutes = {
@@ -34,6 +42,7 @@ export function sectionFromPath(pathname = currentRoute()) {
     '/biblioteca': 'biblioteca',
     '/administrador': 'administrador',
   }
+  if (simuladoSlugFromPath(path)) return 'simulados'
   if (path.startsWith('/administrador/')) return 'administrador'
   return acceptedRoutes[path] || 'inicio'
 }
@@ -41,6 +50,7 @@ export function sectionFromPath(pathname = currentRoute()) {
 export function navigatePortal(section, { container = document, historyMode = 'push' } = {}) {
   const requestedTarget = portalRoutes[section] ? section : 'inicio'
   const target = requestedTarget === 'administrador' && window.portalAdminAuthorized !== true ? 'inicio' : requestedTarget
+  const simuladoSlug = historyMode === 'none' && target === 'simulados' ? simuladoSlugFromPath() : null
   container.querySelectorAll('.tab-content').forEach((tab) => tab.classList.remove('active'))
   container.querySelectorAll('.nav-btn').forEach((button) => button.classList.remove('active'))
   container.querySelector(`#${target === 'historico' ? 'simulados' : target}`)?.classList.add('active')
@@ -50,7 +60,7 @@ export function navigatePortal(section, { container = document, historyMode = 'p
 
   if (target === 'administrador') {
     const frame = container.querySelector('#admin-legacy-frame')
-    const adminSection = currentRoute().match(/^\/administrador\/(simulados|cupons|tags)/)?.[1] || 'simulados'
+    const adminSection = currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags)/)?.[1] || 'simulados'
     const frameSource = routeUrl(`/admin?section=${adminSection}`)
     if (frame && !frame.src) frame.src = frameSource
     else if (frame?.contentWindow?.navegarAdmin) frame.contentWindow.navegarAdmin(adminSection, false)
@@ -66,6 +76,9 @@ export function navigatePortal(section, { container = document, historyMode = 'p
     if (target === 'historico') {
       container.querySelector('#sim-view-historico')?.classList.add('active')
       window.abrirTelaHistorico?.()
+    } else if (simuladoSlug) {
+      container.querySelector('#sim-view-detalhe')?.classList.add('active')
+      window.abrirDetalheSimuladoPorSlug?.(simuladoSlug, { updateHistory: false })
     } else {
       container.querySelector('#sim-view-lobby')?.classList.add('active')
       window.voltarParaLobbySimulado?.()
@@ -77,9 +90,12 @@ export function navigatePortal(section, { container = document, historyMode = 'p
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  if (simuladoSlug) return
+
+  window.restaurarSeoPadrao?.()
   document.title = portalTitles[target]
   const destinationPath = target === 'administrador'
-    ? `/administrador/${currentRoute().match(/^\/administrador\/(simulados|cupons|tags)/)?.[1] || 'simulados'}`
+    ? `/administrador/${currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags)/)?.[1] || 'simulados'}`
     : portalRoutes[target]
   const readerRoute = currentRoute()
   const path = historyMode === 'none' && target === 'apostila' && readerRoute.includes('#leitor/') ? readerRoute : destinationPath

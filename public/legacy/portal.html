@@ -205,13 +205,173 @@
             </div>
 
             <div id="sim-view-detalhe" class="view-simulado">
-                <article class="simulado-detalhe">
-                    <button type="button" class="btn-voltar-hist" onclick="abrirCatalogoSimulados()">← Catálogo</button>
-                    <h1 id="sim-detalhe-titulo"></h1>
-                    <img id="sim-detalhe-capa" alt="">
-                    <p id="sim-detalhe-descricao"></p>
-                    <p id="sim-detalhe-dados"></p>
-                    <button type="button" class="btn-dourado-assinar" onclick="adicionarSimuladoDoDetalhe()">Adicionar simulado</button>
+                <article class="sim-landing" aria-labelledby="sim-detalhe-titulo">
+                    <div class="sim-landing-main">
+                        <div class="sim-landing-top-nav">
+                            <button type="button" class="sim-landing-back" onclick="voltarDoDetalheParaCatalogo()">← Catálogo</button>
+                        </div>
+
+                        <section class="sim-landing-hero">
+                            <div class="sim-landing-hero-copy">
+                                <div class="sim-landing-title-row">
+                                    <img src="/assets/simulado-pilar.png" alt="" aria-hidden="true" class="sim-landing-pilar">
+                                    <div class="sim-landing-headings">
+                                        <h1 id="sim-detalhe-titulo"></h1>
+                                        <p id="sim-detalhe-descricao" class="sim-landing-subtitle"></p>
+                                    </div>
+                                </div>
+                                <div id="sim-detalhe-apresentacao" class="sim-landing-intro"></div>
+                            </div>
+                            <div class="sim-landing-hero-media">
+                                <img id="sim-detalhe-capa" alt="">
+                            </div>
+                        </section>
+
+                        <section class="sim-landing-count-banner" aria-label="Total de questões do banco">
+                            <img src="/assets/simulado-pilares-moldura.png" alt="" aria-hidden="true" class="sim-landing-count-bg">
+                            <div class="sim-landing-count-content">
+                                <span class="sim-landing-count-label">SÃO</span>
+                                <strong id="sim-detalhe-total-questoes" class="sim-landing-count-value">0</strong>
+                                <span class="sim-landing-count-label">QUESTÕES</span>
+                            </div>
+                        </section>
+
+                        <section class="sim-landing-stats" aria-label="Estrutura do simulado">
+                            <div class="sim-landing-stat-card">
+                                <svg class="sim-landing-stat-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M5 4h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm14 4v11a1 1 0 0 1-1 1H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <rect x="6.5" y="6.5" width="8" height="9" rx="1" fill="currentColor"/>
+                                </svg>
+                                <span class="sim-landing-stat-label">BLOCOS</span>
+                                <strong id="sim-detalhe-stat-blocos" class="sim-landing-stat-value">1</strong>
+                            </div>
+                            <div class="sim-landing-stat-card">
+                                <svg class="sim-landing-stat-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+                                    <path d="M8.5 12.2l2.4 2.5 4.8-5.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span class="sim-landing-stat-label">QUESTÕES</span>
+                                <strong id="sim-detalhe-stat-questoes" class="sim-landing-stat-value">20</strong>
+                            </div>
+                            <div class="sim-landing-stat-card">
+                                <svg class="sim-landing-stat-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/>
+                                    <path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <span class="sim-landing-stat-label">HORAS DE PROVA</span>
+                                <strong id="sim-detalhe-stat-horas" class="sim-landing-stat-value">1</strong>
+                            </div>
+                        </section>
+
+                        <section id="sim-detalhe-topicos-secao" class="sim-landing-topics" hidden>
+                            <h2>O que você vai estudar</h2>
+                            <ul id="sim-detalhe-topicos" class="sim-landing-topics-list"></ul>
+                        </section>
+
+                        <section class="sim-landing-cta-block">
+                            <p class="sim-landing-tagline">A MATÉRIA SEM <mark class="sim-landing-highlight">BARREIRAS</mark></p>
+                            <button type="button" id="btn-sim-detalhe-iniciar" class="sim-landing-start-btn" onclick="iniciarSimuladoDoDetalhe()">INICIAR SIMULADO</button>
+                        </section>
+
+                        <section id="sim-detalhe-teste-secao" class="sim-landing-test-question" aria-labelledby="sim-detalhe-teste-titulo" hidden>
+                            <div class="sim-landing-test-header">
+                                <h2 id="sim-detalhe-teste-titulo">Questão de teste</h2>
+                                <span class="sim-landing-test-rule" aria-hidden="true"></span>
+                            </div>
+                            <p id="sim-detalhe-teste-enunciado" class="sim-landing-test-stem"></p>
+                            <div id="sim-detalhe-teste-alternativas" class="sim-landing-test-options"></div>
+                            <p id="sim-detalhe-teste-dica" class="sim-landing-test-hint">Selecione uma alternativa acima para conferir a resposta correta e a justificativa.</p>
+                            <div id="sim-detalhe-teste-gabarito" class="sim-landing-test-answer" hidden>
+                                <div class="sim-landing-test-answer-bar">
+                                    <p id="sim-detalhe-teste-correta" class="sim-landing-test-correct-label"></p>
+                                    <button type="button" class="sim-landing-test-retry" onclick="reiniciarQuestaoTesteDetalhe()">Tentar novamente</button>
+                                </div>
+                                <p id="sim-detalhe-teste-justificativa" class="sim-landing-test-justification"></p>
+                            </div>
+                        </section>
+                    </div>
+
+                    <section class="sim-landing-premium-band" aria-label="Benefícios Matéria Premium">
+                        <div class="sim-landing-premium-top">
+                            <img src="/assets/materiapremium.png" alt="Matéria Premium" class="sim-landing-premium-logo">
+                        </div>
+                        <div class="sim-landing-premium-body">
+                            <img src="/assets/simulado-beneficios-premium.png" alt="Personalize seu simulado, acompanhe seu histórico e desempenho, questões com resolução comentada e pratique quantas vezes quiser" class="sim-landing-premium-benefits">
+                        </div>
+                    </section>
+
+                    <section class="sim-landing-offers" aria-label="Planos Matéria Premium">
+                        <div class="sim-landing-offers-grid">
+                            <article class="premium-plan-card premium-plan-card--mensal">
+                                <div class="premium-plan-header is-gold">
+                                    <h2>MENSAL</h2>
+                                </div>
+                                <div class="premium-plan-body">
+                                    <div class="premium-plan-price-wrap">
+                                        <div class="premium-plan-price">
+                                            <span class="premium-plan-currency">R$</span>
+                                            <span class="premium-plan-amount">24,99</span>
+                                        </div>
+                                    </div>
+                                    <ul class="premium-plan-features">
+                                        <li>SIMULADOS ILIMITADOS</li>
+                                        <li>GABARITO</li>
+                                        <li>QUESTÕES COMENTADAS</li>
+                                        <li>HISTÓRICO DE QUESTÕES</li>
+                                        <li>MODO SIMULADO PERSONALIZADO</li>
+                                    </ul>
+                                    <div class="premium-plan-footer">
+                                        <button type="button" id="btn-detalhe-plano-mensal" class="premium-plan-cta premium-plan-cta--highlight" onclick="abrirCheckoutPagamento('Matéria Premium Mensal', '24,99', 'premium', 'mensal')">ESCOLHER PLANO</button>
+                                        <span class="premium-plan-validity">VÁLIDO POR: 1 MÊS</span>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <article class="premium-plan-card premium-plan-card--semestral">
+                                <div class="premium-plan-header is-gold">
+                                    <h2>SEMESTRAL</h2>
+                                </div>
+                                <div class="premium-plan-body">
+                                    <span class="premium-plan-ribbon">33% OFF</span>
+                                    <div class="premium-plan-price-wrap">
+                                        <span class="premium-plan-old-price">149,94</span>
+                                        <div class="premium-plan-price">
+                                            <span class="premium-plan-currency">R$</span>
+                                            <span class="premium-plan-amount">99,99</span>
+                                        </div>
+                                    </div>
+                                    <ul class="premium-plan-features">
+                                        <li>SIMULADOS ILIMITADOS</li>
+                                        <li>GABARITO</li>
+                                        <li>QUESTÕES COMENTADAS</li>
+                                        <li>HISTÓRICO DE QUESTÕES</li>
+                                        <li>MODO SIMULADO PERSONALIZADO</li>
+                                    </ul>
+                                    <div class="premium-plan-footer">
+                                        <button type="button" id="btn-detalhe-plano-semestral" class="premium-plan-cta premium-plan-cta--highlight" onclick="abrirCheckoutPagamento('Matéria Premium Semestral', '99,99', 'premium', 'semestral')">ESCOLHER PLANO</button>
+                                        <span class="premium-plan-validity">VÁLIDO POR: 6 MESES</span>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                    </section>
+
+                    <section id="sim-detalhe-depoimentos-secao" class="sim-landing-testimonials" aria-label="Depoimentos de estudantes" hidden>
+                        <div id="sim-detalhe-depoimentos-grid" class="sim-landing-testimonials-grid"></div>
+                    </section>
+
+                    <footer class="sim-landing-footer">
+                        <img src="/assets/logotipo-materia.png" alt="MATÉRIA edu" class="sim-landing-footer-logo">
+                        <a href="https://www.instagram.com/materiaedu/" target="_blank" rel="noopener noreferrer" class="sim-landing-footer-instagram">
+                            <img src="/assets/icone-instagram.png" alt="Instagram">
+                            <span>@materiaedu</span>
+                        </a>
+                        <div class="sim-landing-footer-support">
+                            <img src="/assets/icone-suporte.png" alt="" aria-hidden="true">
+                            <span>para dúvidas e ajuda técnica, entre em contato com: <a href="mailto:suporte@materiaedu.com">suporte@materiaedu.com</a></span>
+                        </div>
+                        <p class="sim-landing-footer-copy">Todos os direitos reservados · <a href="/privacidade.html">Privacidade e cookies</a></p>
+                    </footer>
                 </article>
             </div>
 

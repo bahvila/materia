@@ -50,7 +50,9 @@ export function LegacyPage({ page }) {
         const legacyQuery = legacyVersion ? `?v=${encodeURIComponent(legacyVersion)}` : ''
         const response = await fetch(sitePath(`legacy/${page}.html${legacyQuery}`), { cache: 'no-cache' })
         if (!response.ok) throw new Error(`Falha ao carregar ${page}.html`)
-        const html = (await response.text()).replaceAll('"/assets/', `"${sitePath('assets/')}`)
+        const html = (await response.text())
+          .replaceAll('"/assets/', `"${sitePath('assets/')}`)
+          .replaceAll('"/privacidade.html"', `"${sitePath('privacidade.html')}"`)
         if (!active) return
 
         stylesheet = document.createElement('link')
