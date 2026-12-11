@@ -1125,9 +1125,16 @@ header { gap: 18px; }
 .sim-landing {
     position: relative;
     background-color: #faf8f5;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'%3E%3Cg fill='%2346352e' fill-opacity='0.032'%3E%3Cpath d='M120 120h150L150 320h150l14-26H202l100-148h64v174h28V120h-44l-42 64-42-64h-46v136l-86 144h182v24H82l120-200H120z'/%3E%3C/g%3E%3C/svg%3E");
-    background-size: 620px 620px;
-    background-position: top center;
+    background-image:
+        url("../assets/simulado-marca-dagua.png"),
+        url("../assets/simulado-marca-dagua.png"),
+        url("../assets/simulado-marca-dagua.png");
+    background-repeat: no-repeat;
+    background-size: 520px 520px;
+    background-position:
+        left -110px top 60px,
+        right -110px top 780px,
+        left -110px top 1760px;
     color: #191412;
     overflow-x: clip;
 }
