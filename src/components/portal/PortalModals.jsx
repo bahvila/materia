@@ -16,7 +16,7 @@ const offerCards = [
     validity: '',
     checkoutArgs: null,
     features: [
-      ['3 SIMULADOS POR SEMANA', true],
+      ['1 SIMULADO A CADA 60 HORAS\n(TETO DE 2 SIMULADOS)', true],
       ['GABARITO', true],
       ['QUESTÕES COMENTADAS', false],
       ['HISTÓRICO DE QUESTÕES', false],
@@ -143,7 +143,7 @@ export function SimulationConfigModal() {
               <p id="modo-prova-texto-custom" className="modo-prova-texto-custom" hidden />
             </div>
           </div>
-          <LegacyButton className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['banca']}>INICIAR</LegacyButton>
+          <LegacyButton id="btn-iniciar-prova" className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['banca']}>INICIAR</LegacyButton>
         </div>
         <div id="card-modo-personalizado" className="card-branco-modo">
           <div className="modo-card-body">
@@ -159,7 +159,7 @@ export function SimulationConfigModal() {
               </label>
             </div>
           </div>
-          <LegacyButton className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['personalizado']}>INICIAR</LegacyButton>
+          <LegacyButton id="btn-iniciar-personalizado" className="btn-marrom modo-card-cta" onLegacyClick="iniciarExecucaoSimulado" legacyArgs={['personalizado']}>INICIAR</LegacyButton>
         </div>
       </div>
     </div>

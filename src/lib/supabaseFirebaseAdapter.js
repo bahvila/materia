@@ -237,6 +237,7 @@ async function profileSnapshot(userId) {
     progressoPaginas,
     cupons: profile.metadata?.cupons || [],
     historico: profile.metadata?.historico || [],
+    cotaSimulados: profile.metadata?.cotaSimulados || null,
   }
 }
 
@@ -247,6 +248,7 @@ async function saveProfile(userId, values, merge = true) {
     simuladosAdicionados: values.simuladosAdicionados ?? current?.simuladosAdicionados ?? [],
     cupons: values.cupons ?? current?.cupons ?? [],
     historico: values.historico ?? current?.historico ?? [],
+    cotaSimulados: values.cotaSimulados !== undefined ? values.cotaSimulados : (current?.cotaSimulados ?? null),
   }
   const row = {
     id: userId,

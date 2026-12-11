@@ -15,7 +15,131 @@
             bibliotecaIds: [],
             simuladosAdicionados: [],
             progressoPaginas: {},
+            cotaSimulados: null,
         };
+        const COTA_SIMULADOS_MAX = 2;
+        const COTA_SIMULADOS_RENOVACAO_MS = 60 * 60 * 60 * 1000; // 60 horas
+
+        function usuarioEhPremium() {
+            return perfilFirestore.isPremium === true;
+        }
+        window.usuarioEhPremium = usuarioEhPremium;
+
+        function urlIconeCadeado() {
+            const linkCss = document.querySelector('link[data-legacy-page="portal"]');
+            try {
+                if (linkCss?.href) return new URL('../assets/icone-cadeado.png', linkCss.href).href;
+            } catch (_) { /* fallback abaixo */ }
+            return '/assets/icone-cadeado.png';
+        }
+
+        function avisarRecursoPremium(mensagem = 'Esta é uma ferramenta exclusiva para assinantes Matéria Premium.') {
+            mostrarToast('warning', mensagem, { title: 'Recurso Premium' });
+        }
+        window.avisarRecursoPremium = avisarRecursoPremium;
+
+        function calcularEstadoCotaSimulados(cotaRaw, agora = Date.now()) {
+            let disponiveis = typeof cotaRaw?.disponiveis === 'number' && Number.isFinite(cotaRaw.disponiveis)
+                ? Math.max(0, Math.min(COTA_SIMULADOS_MAX, Math.floor(cotaRaw.disponiveis)))
+                : COTA_SIMULADOS_MAX;
+            let ultimaRenovacaoMs = typeof cotaRaw?.ultimaRenovacaoMs === 'number' && Number.isFinite(cotaRaw.ultimaRenovacaoMs)
+                ? cotaRaw.ultimaRenovacaoMs
+                : null;
+            let mudou = false;
+
+            if (disponiveis >= COTA_SIMULADOS_MAX) {
+                if (ultimaRenovacaoMs !== null) mudou = true;
+                return { disponiveis: COTA_SIMULADOS_MAX, ultimaRenovacaoMs: null, msParaProxima: 0, mudou };
+            }
+
+            if (!ultimaRenovacaoMs || ultimaRenovacaoMs > agora) {
+                ultimaRenovacaoMs = agora;
+                mudou = true;
+            } else {
+                const decorrido = agora - ultimaRenovacaoMs;
+                const ganhos = Math.floor(decorrido / COTA_SIMULADOS_RENOVACAO_MS);
+                if (ganhos > 0) {
+                    disponiveis = Math.min(COTA_SIMULADOS_MAX, disponiveis + ganhos);
+                    ultimaRenovacaoMs = disponiveis >= COTA_SIMULADOS_MAX
+                        ? null
+                        : ultimaRenovacaoMs + ganhos * COTA_SIMULADOS_RENOVACAO_MS;
+                    mudou = true;
+                }
+            }
+
+            const msParaProxima = disponiveis >= COTA_SIMULADOS_MAX
+                ? 0
+                : Math.max(0, COTA_SIMULADOS_RENOVACAO_MS - (agora - ultimaRenovacaoMs));
+            return { disponiveis, ultimaRenovacaoMs, msParaProxima, mudou };
+        }
+
+        function formatarTempoRenovacaoCota(ms) {
+            if (ms >= 60 * 60 * 1000) {
+                const horas = Math.ceil(ms / (60 * 60 * 1000));
+                return horas === 1 ? '1 hora' : `${horas} horas`;
+            }
+            const minutos = Math.max(1, Math.ceil(ms / 60000));
+            return minutos === 1 ? '1 minuto' : `${minutos} minutos`;
+        }
+
+        function obterCotaSimuladosAtual({ persistirSeRenovou = false } = {}) {
+            const estado = calcularEstadoCotaSimulados(perfilFirestore.cotaSimulados);
+            if (estado.mudou) {
+                const novaCota = {
+                    disponiveis: estado.disponiveis,
+                    ultimaRenovacaoMs: estado.ultimaRenovacaoMs,
+                };
+                perfilFirestore.cotaSimulados = novaCota;
+                if (persistirSeRenovou && usuarioAtual) {
+                    atualizarDadosUsuarioNoFirestore({ cotaSimulados: novaCota });
+                }
+            }
+            return estado;
+        }
+
+        async function consumirUmSimuladoCota() {
+            if (usuarioEhPremium()) return;
+            const agora = Date.now();
+            const estado = calcularEstadoCotaSimulados(perfilFirestore.cotaSimulados, agora);
+            const novosDisponiveis = Math.max(0, estado.disponiveis - 1);
+            const novaCota = {
+                disponiveis: novosDisponiveis,
+                ultimaRenovacaoMs: novosDisponiveis >= COTA_SIMULADOS_MAX
+                    ? null
+                    : (estado.ultimaRenovacaoMs || agora),
+            };
+            await atualizarDadosUsuarioNoFirestore({ cotaSimulados: novaCota });
+            atualizarIndicadorCotaSimulados();
+        }
+
+        function atualizarIndicadorCotaSimulados() {
+            const box = document.getElementById('box-cota-simulados');
+            const labelCota = document.getElementById('label-cota-simulados');
+            const labelRenova = document.getElementById('label-cota-renovacao');
+            if (!box || !labelCota || !labelRenova) return;
+
+            if (usuarioEhPremium()) {
+                box.hidden = true;
+                return;
+            }
+            box.hidden = false;
+            const estado = obterCotaSimuladosAtual({ persistirSeRenovou: true });
+            const sufixo = estado.disponiveis === 1 ? 'simulado' : 'simulados';
+            labelCota.textContent = `Você tem: ${estado.disponiveis} ${sufixo}`;
+            if (estado.disponiveis >= COTA_SIMULADOS_MAX) {
+                labelRenova.hidden = true;
+                labelRenova.textContent = '';
+            } else {
+                labelRenova.hidden = false;
+                labelRenova.textContent = `Renova 1 em: ${formatarTempoRenovacaoCota(estado.msParaProxima)}`;
+            }
+        }
+
+        if (!window.__portalCotaInterval) {
+            window.__portalCotaInterval = window.setInterval(() => {
+                atualizarIndicadorCotaSimulados();
+            }, 60000);
+        }
         let historicoProvas = [];
         let acaoPendentePosLogin = null;
         let checkoutAtual = null;
@@ -57,7 +181,8 @@
                         simuladosComprados: dados.simuladosComprados || [],
                         simuladosAdicionados: dados.simuladosAdicionados || [],
                         progressoPaginas: dados.progressoPaginas || {},
-                        cupons: dados.cupons || cuponsIniciaisPadrao
+                        cupons: dados.cupons || cuponsIniciaisPadrao,
+                        cotaSimulados: dados.cotaSimulados || null
                     };
                 } else {
                     perfilFirestore = {
@@ -69,6 +194,7 @@
                         simuladosAdicionados: [],
                         progressoPaginas: {},
                         cupons: cuponsIniciaisPadrao,
+                        cotaSimulados: null,
                         criadoEm: firebase.firestore.FieldValue.serverTimestamp()
                     };
                     await docRef.set(perfilFirestore);
@@ -304,7 +430,8 @@
                     bibliotecaIds: [],
                     simuladosAdicionados: [],
                     progressoPaginas: {},
-                    cupons: []
+                    cupons: [],
+                    cotaSimulados: null
                 };
                 historicoProvas = [];
                 atualizarEstadoCabecalho();
@@ -335,6 +462,12 @@
                 btnGratis.disabled = true;
                 btnGratis.classList.toggle('is-current-plan', !isPremium);
             }
+            const btnDetalheGratis = document.getElementById('btn-detalhe-plano-gratis');
+            if (btnDetalheGratis) {
+                btnDetalheGratis.textContent = isPremium ? 'PLANO GRATUITO' : 'PLANO ATUAL';
+                btnDetalheGratis.disabled = true;
+                btnDetalheGratis.classList.toggle('is-current-plan', !isPremium);
+            }
             configurarBotaoPlano(btnMensal, isPremium && slugAtivo !== 'materia-premium-semestral', 'ESCOLHER PLANO');
             configurarBotaoPlano(btnSemestral, isPremium && slugAtivo === 'materia-premium-semestral', 'ESCOLHER PLANO');
             configurarBotaoPlano(document.getElementById('btn-detalhe-plano-mensal'), isPremium && slugAtivo !== 'materia-premium-semestral', 'ESCOLHER PLANO');
@@ -359,6 +492,11 @@
             if (isAdmin && window.portalCurrentRoute().startsWith('/administrador/')) mudarSeparador('administrador', false);
             document.getElementById('btn-banner-premium').style.display = isPremium ? 'none' : 'block';
             document.getElementById('badge-voce-premium').style.display = isPremium ? 'inline-flex' : 'none';
+            const cadeadoHistorico = document.getElementById('icone-cadeado-historico');
+            if (cadeadoHistorico) cadeadoHistorico.hidden = isPremium;
+            const navHistorico = document.getElementById('nav-historico');
+            if (navHistorico) navHistorico.classList.toggle('is-locked', !isPremium);
+            atualizarIndicadorCotaSimulados();
 
             document.getElementById('btn-entrar-topo').style.display = usuarioAtual ? 'none' : 'inline-flex';
             document.getElementById('btn-usuario-topo').style.display = usuarioAtual ? 'inline-flex' : 'none';
@@ -851,6 +989,7 @@ let aguardandoEscolherApostilaParaCupom = false;
         function voltarParaLobbySimulado() {
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-lobby').classList.add('active');
+            atualizarIndicadorCotaSimulados();
             renderizarSimuladosSalvosNoLobby();
         }
 
@@ -1432,6 +1571,23 @@ let aguardandoEscolherApostilaParaCupom = false;
             }
         }
 
+        function aplicarEstadoBotaoModalModo(botao, bloqueado, labelBloqueado) {
+            if (!botao) return;
+            botao.classList.toggle('btn-premium-lock-cta', bloqueado);
+            if (bloqueado) {
+                botao.replaceChildren();
+                const img = document.createElement('img');
+                img.src = urlIconeCadeado();
+                img.alt = 'Recurso Premium';
+                img.className = 'icone-cadeado-btn';
+                botao.appendChild(img);
+                botao.setAttribute('aria-label', labelBloqueado);
+            } else {
+                botao.textContent = 'INICIAR';
+                botao.removeAttribute('aria-label');
+            }
+        }
+
         function fluxoClicarSimuladoParaConfigurar(nomeClicado, idClicado) {
             if (nomeClicado) simuladoAtivoNome = nomeClicado;
             if (idClicado) simuladoAtivoId = idClicado;
@@ -1478,6 +1634,20 @@ let aguardandoEscolherApostilaParaCupom = false;
                 const cardPersonalizado = document.getElementById('card-modo-personalizado');
                 if (cardPersonalizado) cardPersonalizado.hidden = !incluirPersonalizado;
                 if (gridModos) gridModos.classList.toggle('modo-unico', !incluirPersonalizado);
+
+                const isPremium = usuarioEhPremium();
+                const cotaAtual = obterCotaSimuladosAtual({ persistirSeRenovou: true });
+                const semCota = !isPremium && cotaAtual.disponiveis <= 0;
+                aplicarEstadoBotaoModalModo(
+                    document.getElementById('btn-iniciar-prova'),
+                    semCota,
+                    'Limite de simulados gratuitos atingido. Recurso ilimitado para assinantes Matéria Premium.'
+                );
+                aplicarEstadoBotaoModalModo(
+                    document.getElementById('btn-iniciar-personalizado'),
+                    !isPremium,
+                    'Modo Simulado Personalizado exclusivo para assinantes Matéria Premium.'
+                );
 
                 const conteudoProva = document.querySelector('#modal-config-simulado .modo-prova-conteudo');
                 if (conteudoProva) conteudoProva.scrollTop = 0;
@@ -1526,6 +1696,17 @@ let aguardandoEscolherApostilaParaCupom = false;
             if (modo === 'personalizado' && simuladoAtivoMetadata.incluirModoPersonalizado === false) {
                 return;
             }
+            if (modo === 'personalizado' && !usuarioEhPremium()) {
+                avisarRecursoPremium('O Modo Simulado Personalizado é uma ferramenta exclusiva para assinantes Matéria Premium.');
+                return;
+            }
+            if (!usuarioEhPremium()) {
+                const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
+                if (cota.disponiveis <= 0) {
+                    avisarRecursoPremium(`Você atingiu o limite de 2 simulados do plano grátis. Renova 1 em ${formatarTempoRenovacaoCota(cota.msParaProxima)}. Assine o Matéria Premium para fazer simulados ilimitados.`);
+                    return;
+                }
+            }
             fecharModal('modal-config-simulado');
 
             if (modo === 'banca' || modo === 'prova') {
@@ -1564,6 +1745,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 }
 
                 listaQuestoes = selecionarQuestoesDaProva(todas, configSimulado.questoes);
+                await consumirUmSimuladoCota();
             } catch (e) {
                 console.error("Erro ao carregar questões:", e);
                 mostrarToast('error', 'Não foi possível carregar as questões do simulado.', { title: 'Erro de conexão' });
@@ -1812,15 +1994,50 @@ let aguardandoEscolherApostilaParaCupom = false;
             document.querySelector('#revisao-questao-esquerda h2').textContent = tituloQuestao(q, index);
 
             document.getElementById('revisao-letra-correta').innerText = `Alternativa correta: ${letraCorreta}`;
-            document.getElementById('revisao-texto-justificativa').innerText = q.Explicacao || q.Justificativa || q.justificativa || "Gabarito comentado indisponível.";
+            const boxJustificativa = document.getElementById('revisao-texto-justificativa');
+            if (boxJustificativa) {
+                if (usuarioEhPremium()) {
+                    boxJustificativa.classList.remove('is-locked');
+                    boxJustificativa.innerText = q.Explicacao || q.Justificativa || q.justificativa || "Gabarito comentado indisponível.";
+                } else {
+                    boxJustificativa.classList.add('is-locked');
+                    boxJustificativa.replaceChildren();
+                    const p = document.createElement('p');
+                    p.className = 'justificativa-locked-text';
+                    p.textContent = 'Questões comentadas são exclusivas para assinantes Matéria Premium.';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-premium-lock-cta justificativa-lock-btn';
+                    btn.setAttribute('aria-label', 'Questões comentadas exclusivas para assinantes Matéria Premium');
+                    const img = document.createElement('img');
+                    img.src = urlIconeCadeado();
+                    img.alt = 'Recurso Premium';
+                    img.className = 'icone-cadeado-btn';
+                    btn.appendChild(img);
+                    btn.onclick = () => avisarRecursoPremium('As questões comentadas são uma ferramenta exclusiva para assinantes Matéria Premium.');
+                    boxJustificativa.append(p, btn);
+                }
+            }
         }
 
         function sairDoResultadoParaHistorico() {
-            abrirTelaHistorico();
+            if (usuarioEhPremium()) {
+                abrirTelaHistorico();
+            } else {
+                voltarParaLobbySimulado();
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function refazerMesmoSimulado() {
+        async function refazerMesmoSimulado() {
+            if (!usuarioEhPremium()) {
+                const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
+                if (cota.disponiveis <= 0) {
+                    avisarRecursoPremium(`Você atingiu o limite de 2 simulados do plano grátis. Renova 1 em ${formatarTempoRenovacaoCota(cota.msParaProxima)}. Assine o Matéria Premium para fazer simulados ilimitados.`);
+                    return;
+                }
+                await consumirUmSimuladoCota();
+            }
             listaQuestoes = selecionarQuestoesDaProva(listaQuestoes, listaQuestoes.length);
             respostasUsuario = [];
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
@@ -1833,6 +2050,29 @@ let aguardandoEscolherApostilaParaCupom = false;
         function renderizarColunaHistorico() {
             const container = document.getElementById('container-cards-historico');
             if (!container) return;
+
+            if (!usuarioEhPremium()) {
+                container.replaceChildren();
+                const card = document.createElement('div');
+                card.className = 'historico-locked-card';
+                const titulo = document.createElement('h3');
+                titulo.textContent = 'Histórico de Questões';
+                const desc = document.createElement('p');
+                desc.textContent = 'Acompanhe seu histórico de simulados e desempenho detalhado sendo assinante Matéria Premium.';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-premium-lock-cta historico-lock-btn';
+                btn.setAttribute('aria-label', 'Histórico exclusivo para assinantes Matéria Premium');
+                const img = document.createElement('img');
+                img.src = urlIconeCadeado();
+                img.alt = 'Recurso Premium';
+                img.className = 'icone-cadeado-btn';
+                btn.appendChild(img);
+                btn.onclick = () => avisarRecursoPremium('O Histórico de Questões é uma ferramenta exclusiva para assinantes Matéria Premium.');
+                card.append(titulo, desc, btn);
+                container.appendChild(card);
+                return;
+            }
 
             if (historicoProvas.length === 0) {
                 container.innerHTML = `<p style="grid-column: 1/-1; color:#666;">Nenhum simulado realizado ainda na sua conta.</p>`;

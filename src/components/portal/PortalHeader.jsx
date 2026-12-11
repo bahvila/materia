@@ -24,13 +24,28 @@ export function PortalHeader() {
           {navigation.map(([id, label, adminOnly]) => (
             <LegacyButton
               key={id}
-              id={adminOnly ? 'nav-administrador' : undefined}
+              id={adminOnly ? 'nav-administrador' : (id === 'historico' ? 'nav-historico' : undefined)}
               data-section={id}
               className={`nav-btn${id === 'inicio' ? ' active' : ''}`}
               style={adminOnly ? { display: 'none' } : undefined}
-              onClick={() => navigatePortal(id)}
+              onClick={() => {
+                if (id === 'historico' && window.usuarioEhPremium && !window.usuarioEhPremium()) {
+                  window.avisarRecursoPremium?.('O Histórico de Questões é uma ferramenta exclusiva para assinantes Matéria Premium.')
+                  return
+                }
+                navigatePortal(id)
+              }}
             >
-              {label}
+              <span>{label}</span>
+              {id === 'historico' && (
+                <img
+                  id="icone-cadeado-historico"
+                  src={sitePath('/assets/icone-cadeado.png')}
+                  alt=""
+                  aria-hidden="true"
+                  className="nav-lock-icon"
+                />
+              )}
             </LegacyButton>
           ))}
         </nav>

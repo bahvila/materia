@@ -181,9 +181,15 @@
                     <div class="catalog-main">
                         <h1>Meus simulados</h1>
                         <p>Pratique para a ANAC com simulados online por assunto, gabarito comentado e histórico de desempenho.</p>
-                        <div class="catalog-toolbar">
+                        <div class="lobby-search-row">
                             <input type="search" id="input-busca-simulados-salvos" class="catalog-search" aria-label="Pesquisar meus simulados" placeholder="Pesquise nos seus simulados..." oninput="renderizarSimuladosSalvosNoLobby()">
-                            <div class="catalog-actions"><button onclick="abrirCatalogoSimulados()">Novo simulado +</button></div>
+                        </div>
+                        <div class="lobby-actions-row">
+                            <button type="button" class="btn-novo-simulado-lobby" onclick="abrirCatalogoSimulados()">Novo simulado +</button>
+                            <div id="box-cota-simulados" class="lobby-quota-box">
+                                <div id="label-cota-simulados" class="lobby-quota-pill">Você tem: 2 simulados</div>
+                                <div id="label-cota-renovacao" class="lobby-quota-renew" hidden>Renova 1 em: 60 horas</div>
+                            </div>
                         </div>
                         <div id="container-simulado-criado" class="catalog-grid"></div>
                     </div>
@@ -302,6 +308,31 @@
 
                     <section class="sim-landing-offers" aria-label="Planos Matéria Premium">
                         <div class="sim-landing-offers-grid">
+                            <article class="premium-plan-card premium-plan-card--gratis">
+                                <div class="premium-plan-header">
+                                    <h2>GRÁTIS</h2>
+                                </div>
+                                <div class="premium-plan-body">
+                                    <div class="premium-plan-price-wrap">
+                                        <div class="premium-plan-price">
+                                            <span class="premium-plan-currency">R$</span>
+                                            <span class="premium-plan-amount">0,00</span>
+                                        </div>
+                                    </div>
+                                    <ul class="premium-plan-features">
+                                        <li>1 SIMULADO A CADA 60 HORAS<br>(TETO DE 2 SIMULADOS)</li>
+                                        <li>GABARITO</li>
+                                        <li class="is-excluded">QUESTÕES COMENTADAS</li>
+                                        <li class="is-excluded">HISTÓRICO DE QUESTÕES</li>
+                                        <li class="is-excluded">MODO SIMULADO PERSONALIZADO</li>
+                                    </ul>
+                                    <div class="premium-plan-footer">
+                                        <button type="button" id="btn-detalhe-plano-gratis" class="premium-plan-cta is-current-plan" disabled>PLANO ATUAL</button>
+                                        <span class="premium-plan-validity" aria-hidden="true"></span>
+                                    </div>
+                                </div>
+                            </article>
+
                             <article class="premium-plan-card premium-plan-card--mensal">
                                 <div class="premium-plan-header is-gold">
                                     <h2>MENSAL</h2>
@@ -485,7 +516,7 @@
                             <p id="modo-prova-texto-custom" class="modo-prova-texto-custom" hidden></p>
                         </div>
                     </div>
-                    <button class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('banca')">INICIAR</button>
+                    <button id="btn-iniciar-prova" class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('banca')">INICIAR</button>
                 </div>
 
                 <div id="card-modo-personalizado" class="card-branco-modo">
@@ -504,7 +535,7 @@
                             </label>
                         </div>
                     </div>
-                    <button class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('personalizado')">INICIAR</button>
+                    <button id="btn-iniciar-personalizado" class="btn-marrom modo-card-cta" onclick="iniciarExecucaoSimulado('personalizado')">INICIAR</button>
                 </div>
             </div>
         </div>
