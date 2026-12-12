@@ -22,7 +22,10 @@ Deno.serve(async req => {
           refunded = Boolean(charge?.refunded);
         }
         check(await db.rpc('fulfill_stripe_order',{ order_uuid:order!.id,session_id:session.id,intent_id:session.payment_intent ? String(session.payment_intent) : null,amount:session.amount_total,currency_code:session.currency,refund:refunded }));
-        if (session.subscription) await syncSubscription(String(session.subscription));
+        if (session.subscription) {
+          const daysToAdd = Number(session.metadata?.days_to_add || 0) || undefined;
+          await syncSubscription(String(session.subscription), { daysToAdd });
+        }
       }
     } else if (event.type.startsWith('customer.subscription.')) {
       await syncSubscription((event.data.object as Stripe.Subscription).id);

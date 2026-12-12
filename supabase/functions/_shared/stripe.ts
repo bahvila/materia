@@ -24,18 +24,42 @@ export async function userFor(req: Request) {
   if (error || !data.user || data.user.is_anonymous) throw new Error('Sessão inválida. Entre novamente.');
   return data.user;
 }
-export async function syncSubscription(id: string) {
+export async function syncSubscription(id: string, options: { daysToAdd?: number } = {}) {
   const sub = await stripe.subscriptions.retrieve(id);
   const { data: customer } = check(await db.from('payment_customers').select('user_id').eq('provider', 'stripe').eq('provider_customer_id', String(sub.customer)).maybeSingle());
   const userId = customer?.user_id || sub.metadata.user_id;
   const planId = sub.metadata.plan_id;
   if (!userId || !planId || sub.metadata.application !== 'materia') return;
-  const { data: plan } = check(await db.from('plans').select('id').eq('id', planId).in('slug', ['materia-premium', 'materia-premium-semestral']).single());
+  const { data: plan } = check(await db.from('plans').select('id,slug').eq('id', planId).in('slug', ['materia-premium', 'materia-premium-semestral']).single());
   const periods = sub.items.data;
-  const end = Math.min(...periods.map(item => item.current_period_end));
-  const start = Math.min(...periods.map(item => item.current_period_start));
+  const stripeEndMs = Math.min(...periods.map(item => item.current_period_end)) * 1000;
+  const stripeStartMs = Math.min(...periods.map(item => item.current_period_start)) * 1000;
+
+  const { data: existingRow } = check(await db.from('subscriptions').select('id,current_period_end').eq('provider', 'stripe').eq('provider_subscription_id', sub.id).maybeSingle());
+  let finalEndMs = stripeEndMs;
+
+  if (['active', 'trialing'].includes(sub.status)) {
+    const existingEndMs = existingRow?.current_period_end ? Date.parse(existingRow.current_period_end) : 0;
+    const days = options.daysToAdd || (existingRow ? 0 : Number(sub.metadata.days_to_add || (plan!.slug === 'materia-premium-semestral' ? 183 : 31)));
+    if (days > 0 && !existingRow) {
+      const { data: otherSubs } = check(await db.from('subscriptions').select('id,provider,provider_subscription_id,current_period_end,plans!inner(slug)').eq('user_id', userId).in('plans.slug', ['materia-premium', 'materia-premium-semestral']).in('status', ['active', 'trialing']).gt('current_period_end', new Date().toISOString()));
+      const prevMaxEndMs = (otherSubs || []).reduce((max, row) => Math.max(max, Date.parse(row.current_period_end || '') || 0), 0);
+      const baseMs = Math.max(Date.now(), prevMaxEndMs);
+      finalEndMs = Math.max(stripeEndMs, baseMs + days * 24 * 60 * 60 * 1000);
+
+      for (const oldSub of otherSubs || []) {
+        if (oldSub.provider === 'stripe' && oldSub.provider_subscription_id && oldSub.provider_subscription_id !== sub.id) {
+          try { await stripe.subscriptions.cancel(oldSub.provider_subscription_id); } catch { /* assinatura antiga já cancelada */ }
+          await db.from('subscriptions').update({ status: 'canceled', canceled_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', oldSub.id);
+        }
+      }
+    } else if (existingEndMs > finalEndMs) {
+      finalEndMs = existingEndMs;
+    }
+  }
+
   check(await db.from('subscriptions').upsert({ user_id: userId, plan_id: plan!.id, provider: 'stripe', provider_subscription_id: sub.id, provider_customer_id: String(sub.customer), status: sub.status,
-    current_period_start: new Date(start * 1000).toISOString(), current_period_end: new Date(end * 1000).toISOString(), cancel_at_period_end: sub.cancel_at_period_end,
+    current_period_start: new Date(stripeStartMs).toISOString(), current_period_end: new Date(finalEndMs).toISOString(), cancel_at_period_end: sub.cancel_at_period_end,
     canceled_at: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString() : null, updated_at: new Date().toISOString(),
   }, { onConflict: 'provider,provider_subscription_id' }));
 }

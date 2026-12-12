@@ -636,7 +636,8 @@
             } else if (!simulados.length) {
                 divSim.innerHTML = "<p style='color:#777;'>Nenhum simulado cadastrado. Use o formulário acima para criar o primeiro.</p>";
             } else {
-                divSim.innerHTML = simulados.map(simulado => {
+                divSim.replaceChildren();
+                simulados.forEach(simulado => {
                     const publicado = simulado.status === 'publicado';
                     const filtros = simulado.configuracao?.filtros || {};
                     const filtrosAtivos = Object.entries(filtros)
@@ -644,23 +645,92 @@
                         .map(([campo, valor]) => `${campo}: ${Array.isArray(valor) ? valor.join(', ') : valor}`)
                         .join(' | ');
                     const modoResumo = simulado.configuracao?.incluir_modo_personalizado === false ? 'Somente Modo Prova' : '';
-                    const bancoResumo = simulado.question_bank_id ? `Banco: ${escaparHtml(simulado.question_bank_id)}` : '';
-                    return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};">
-                        <div>
-                            <span style="font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;">/simulado/${escaparHtml(simulado.slug)}</span><br>
-                            <strong style="font-size:15px;">${escaparHtml(simulado.titulo)}</strong>${simulado.descricao ? ` <span style="color:#555;">— ${escaparHtml(simulado.descricao)}</span>` : ''}<br>
-                            <span style="font-size:11px; color:#555;">${simulado.quantidade_questoes || 0} questões</span>${bancoResumo ? ` · <span style="font-size:11px; color:#46352E; font-weight:700;">${bancoResumo}</span>` : ''}${modoResumo ? ` · <span style="font-size:11px; color:#57433a; font-weight:700;">${modoResumo}</span>` : ''}${filtrosAtivos ? ` · <span style="font-size:11px;">${escaparHtml(filtrosAtivos)}</span>` : ''}<br>
-                            <span style="font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;">${publicado ? '● Publicado' : `○ ${escaparHtml(simulado.status)}`}</span>
-                        </div>
-                        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-                            <button onclick="editarSimuladoNaCaixa('${simulado.id}')" style="padding:6px 10px; border-radius:6px; border:1px solid var(--marrom-header); background:#fff; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;">Editar</button>
-                            <button onclick="abrirEditorPaginaSimulado('${simulado.id}')" style="padding:6px 10px; border-radius:6px; border:1px solid #8b7469; background:#fbf9f7; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;">Editar página</button>
-                            <button onclick="alternarPublicacaoSimulado('${simulado.id}', '${simulado.status}')" style="padding:6px 10px; border-radius:6px; border:1px solid #888; cursor:pointer; font-weight:700; font-size:12px;">${publicado ? 'Despublicar' : 'Publicar'}</button>
-                            <button onclick="excluirSimulado('${simulado.id}', '${simulado.titulo.replace(/'/g, "\\'")}')" style="padding:6px 10px; border-radius:6px; border:none; background:#C9302C; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">Excluir</button>
-                        </div>
-                    </div>`;
-                }).join('');
+                    const bancoResumo = simulado.question_bank_id ? `Banco: ${simulado.question_bank_id}` : '';
+
+                    const card = document.createElement('div');
+                    card.style.cssText = `display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${publicado ? '#fff' : '#f5f5f5'};`;
+
+                    const info = document.createElement('div');
+                    const slugPill = document.createElement('span');
+                    slugPill.style.cssText = 'font-size:10px; background:#EBEBEB; padding:2px 6px; border-radius:4px; font-weight:700;';
+                    slugPill.textContent = `/simulado/${simulado.slug}`;
+                    info.append(slugPill, document.createElement('br'));
+
+                    const tituloEl = document.createElement('strong');
+                    tituloEl.style.fontSize = '15px';
+                    tituloEl.textContent = simulado.titulo || '';
+                    info.append(tituloEl);
+                    if (simulado.descricao) {
+                        const descEl = document.createElement('span');
+                        descEl.style.color = '#555';
+                        descEl.textContent = ` — ${simulado.descricao}`;
+                        info.append(descEl);
+                    }
+                    info.append(document.createElement('br'));
+
+                    const qtdEl = document.createElement('span');
+                    qtdEl.style.cssText = 'font-size:11px; color:#555;';
+                    qtdEl.textContent = `${simulado.quantidade_questoes || 0} questões`;
+                    info.append(qtdEl);
+                    if (bancoResumo) {
+                        info.append(document.createTextNode(' · '));
+                        const bancoEl = document.createElement('span');
+                        bancoEl.style.cssText = 'font-size:11px; color:#46352E; font-weight:700;';
+                        bancoEl.textContent = bancoResumo;
+                        info.append(bancoEl);
+                    }
+                    if (modoResumo) {
+                        info.append(document.createTextNode(' · '));
+                        const modoEl = document.createElement('span');
+                        modoEl.style.cssText = 'font-size:11px; color:#57433a; font-weight:700;';
+                        modoEl.textContent = modoResumo;
+                        info.append(modoEl);
+                    }
+                    if (filtrosAtivos) {
+                        info.append(document.createTextNode(' · '));
+                        const filtEl = document.createElement('span');
+                        filtEl.style.fontSize = '11px';
+                        filtEl.textContent = filtrosAtivos;
+                        info.append(filtEl);
+                    }
+                    info.append(document.createElement('br'));
+
+                    const statusEl = document.createElement('span');
+                    statusEl.style.cssText = `font-size:11px; color:${publicado ? '#2E6F40' : '#C98219'}; font-weight:700;`;
+                    statusEl.textContent = publicado ? '● Publicado' : `○ ${simulado.status}`;
+                    info.append(statusEl);
+
+                    const acoes = document.createElement('div');
+                    acoes.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;';
+
+                    const btnEditar = document.createElement('button');
+                    btnEditar.type = 'button';
+                    btnEditar.style.cssText = 'padding:6px 10px; border-radius:6px; border:1px solid var(--marrom-header); background:#fff; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;';
+                    btnEditar.textContent = 'Editar';
+                    btnEditar.onclick = () => editarSimuladoNaCaixa(simulado.id);
+
+                    const btnPagina = document.createElement('button');
+                    btnPagina.type = 'button';
+                    btnPagina.style.cssText = 'padding:6px 10px; border-radius:6px; border:1px solid #8b7469; background:#fbf9f7; color:var(--marrom-header); cursor:pointer; font-weight:700; font-size:12px;';
+                    btnPagina.textContent = 'Editar página';
+                    btnPagina.onclick = () => abrirEditorPaginaSimulado(simulado.id);
+
+                    const btnPub = document.createElement('button');
+                    btnPub.type = 'button';
+                    btnPub.style.cssText = 'padding:6px 10px; border-radius:6px; border:1px solid #888; cursor:pointer; font-weight:700; font-size:12px;';
+                    btnPub.textContent = publicado ? 'Despublicar' : 'Publicar';
+                    btnPub.onclick = () => alternarPublicacaoSimulado(simulado.id, simulado.status);
+
+                    const btnDel = document.createElement('button');
+                    btnDel.type = 'button';
+                    btnDel.style.cssText = 'padding:6px 10px; border-radius:6px; border:none; background:#C9302C; color:#fff; cursor:pointer; font-weight:700; font-size:12px;';
+                    btnDel.textContent = 'Excluir';
+                    btnDel.onclick = () => excluirSimulado(simulado.id, simulado.titulo);
+
+                    acoes.append(btnEditar, btnPagina, btnPub, btnDel);
+                    card.append(info, acoes);
+                    divSim.appendChild(card);
+                });
             }
             renderizarListaBancosAdmin();
             atualizarSelectSimuladosPagina();
@@ -755,6 +825,8 @@ function alternarCamposTipoCupomAdmin() {
             let tituloGerado = "";
             if (tipo === 'premium') {
                 tituloGerado = duracaoDias ? `${duracaoDias} dias de Matéria Premium! (${codigo})` : `Matéria Premium Vitalício! (${codigo})`;
+            } else if (tipo === 'remover_premium') {
+                tituloGerado = `Voltar para o plano Grátis (${codigo})`;
             } else {
                 tituloGerado = `${descontoPorcentagem}% de desconto em qualquer apostila! (${codigo})`;
             }
@@ -793,7 +865,8 @@ function alternarCamposTipoCupomAdmin() {
             }
 
             const agora = Date.now();
-            divCupons.innerHTML = snap.docs.map(doc => {
+            divCupons.replaceChildren();
+            snap.docs.forEach(doc => {
                 const c = doc.data();
                 const vencido = c.expiraEmMs && agora > c.expiraEmMs;
                 const esgotado = c.limiteUsos && (c.usosAtuais || 0) >= c.limiteUsos;
@@ -807,31 +880,54 @@ function alternarCamposTipoCupomAdmin() {
 
                 let textoDetalhe = c.tipo === 'premium'
                     ? (c.duracaoDias ? `Cron. 2: ${c.duracaoDias} dias após ativar` : `Cron. 2: Vitalício`)
-                    : `Desconto: ${c.descontoPorcentagem}% OFF`;
+                    : c.tipo === 'remover_premium'
+                        ? 'Remove Premium (volta ao Grátis)'
+                        : `Desconto: ${c.descontoPorcentagem}% OFF`;
 
                 let textoLimite = c.limiteUsos ? `${c.usosAtuais || 0}/${c.limiteUsos} obtidos` : `${c.usosAtuais || 0} obtidos (Ilimitado)`;
 
-                return `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${podeObter ? '#fff' : '#f5f5f5'};">
-                    <div>
-                        <strong style="font-size:15px; color:var(--marrom-header);">${c.codigo}</strong> — <span>${c.titulo}</span><br>
-                        <span style="font-size:11px; color:#555; font-weight:600;">
-                            ⏳ ${textoCron1} | ⚡ ${textoDetalhe} | 👥 ${textoLimite}
-                        </span><br>
-                        <span style="font-size:11px; color:${podeObter ? '#2E6F40' : '#C9302C'}; font-weight:700;">
-                            ${podeObter ? '● Obtenção Ativa' : '○ Obtenção Bloqueada (' + (vencido ? 'Tempo Esgotado' : esgotado ? 'Limite Atingido' : 'Desativado') + ')'}
-                        </span>
-                    </div>
-                    <div style="display:flex; gap:6px;">
-                        <button onclick="alternarObtencaoCupom('${c.codigo}', ${c.ativoParaObter !== false})" style="padding:6px 10px; border-radius:6px; border:1px solid #888; cursor:pointer; font-weight:700; font-size:12px;">
-                            ${c.ativoParaObter !== false ? 'Desativar Obtenção' : 'Ativar Obtenção'}
-                        </button>
-                        <button onclick="excluirItemBanco('cupons_sistema', '${c.codigo}')" style="padding:6px 10px; border-radius:6px; border:none; background:#C9302C; color:#fff; cursor:pointer; font-weight:700; font-size:12px;">
-                            Excluir
-                        </button>
-                    </div>
-                </div>`;
-            }).join('');
+                const card = document.createElement('div');
+                card.style.cssText = `display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${podeObter ? '#fff' : '#f5f5f5'};`;
+
+                const info = document.createElement('div');
+                const codigoEl = document.createElement('strong');
+                codigoEl.style.cssText = 'font-size:15px; color:var(--marrom-header);';
+                codigoEl.textContent = c.codigo || '';
+                const tituloEl = document.createElement('span');
+                tituloEl.textContent = c.titulo || '';
+                info.append(codigoEl, document.createTextNode(' — '), tituloEl, document.createElement('br'));
+
+                const metaEl = document.createElement('span');
+                metaEl.style.cssText = 'font-size:11px; color:#555; font-weight:600;';
+                metaEl.textContent = `⏳ ${textoCron1} | ⚡ ${textoDetalhe} | 👥 ${textoLimite}`;
+                info.append(metaEl, document.createElement('br'));
+
+                const statusEl = document.createElement('span');
+                statusEl.style.cssText = `font-size:11px; color:${podeObter ? '#2E6F40' : '#C9302C'}; font-weight:700;`;
+                statusEl.textContent = podeObter
+                    ? '● Obtenção Ativa'
+                    : `○ Obtenção Bloqueada (${vencido ? 'Tempo Esgotado' : esgotado ? 'Limite Atingido' : 'Desativado'})`;
+                info.append(statusEl);
+
+                const acoes = document.createElement('div');
+                acoes.style.cssText = 'display:flex; gap:6px;';
+
+                const btnToggle = document.createElement('button');
+                btnToggle.type = 'button';
+                btnToggle.style.cssText = 'padding:6px 10px; border-radius:6px; border:1px solid #888; cursor:pointer; font-weight:700; font-size:12px;';
+                btnToggle.textContent = c.ativoParaObter !== false ? 'Desativar Obtenção' : 'Ativar Obtenção';
+                btnToggle.onclick = () => alternarObtencaoCupom(c.codigo, c.ativoParaObter !== false);
+
+                const btnDel = document.createElement('button');
+                btnDel.type = 'button';
+                btnDel.style.cssText = 'padding:6px 10px; border-radius:6px; border:none; background:#C9302C; color:#fff; cursor:pointer; font-weight:700; font-size:12px;';
+                btnDel.textContent = 'Excluir';
+                btnDel.onclick = () => excluirItemBanco('cupons_sistema', c.codigo);
+
+                acoes.append(btnToggle, btnDel);
+                card.append(info, acoes);
+                divCupons.appendChild(card);
+            });
         }
 
         async function alternarObtencaoCupom(codigo, estadoAtual) {

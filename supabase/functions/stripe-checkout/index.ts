@@ -11,10 +11,17 @@ Deno.serve(async req => {
     if (tipo !== 'premium' && tipo !== 'apostila') throw new Error('Produto inválido.');
     if (tipo === 'premium' && !['mensal', 'semestral'].includes(plano)) throw new Error('Plano inválido.');
     const planSlugs = ['materia-premium', 'materia-premium-semestral'];
+    const RENEW_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;
     if (tipo === 'premium') {
-      const { data: active } = check(await db.from('subscriptions').select('id,plans!inner(slug)').eq('user_id',user.id).in('plans.slug',planSlugs).in('status',['active','trialing']).gt('current_period_end',new Date().toISOString()).limit(1));
-      if (active?.length) {
-        return Response.json({ code: 'PREMIUM_ACTIVE', error: 'Você já tem Premium. Use Gerenciar assinatura.' }, { status: 409, headers });
+      const { data: active } = check(await db.from('subscriptions').select('id,provider,current_period_end,plans!inner(slug)').eq('user_id',user.id).in('plans.slug',planSlugs).in('status',['active','trialing']).gt('current_period_end',new Date().toISOString()));
+      const maxEndMs = (active || []).reduce((max, row) => Math.max(max, Date.parse(row.current_period_end || '') || 0), 0);
+      const remainingMs = maxEndMs - Date.now();
+      if (remainingMs > RENEW_WINDOW_MS) {
+        const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+        return Response.json({
+          code: 'PREMIUM_ACTIVE',
+          error: `Você ainda tem ${remainingDays} dias de Matéria Premium. A renovação ou troca de plano é liberada quando faltarem no máximo 32 dias.`,
+        }, { status: 409, headers });
       }
     }
     const table = tipo === 'premium' ? 'plans' : 'apostilas';
@@ -23,6 +30,7 @@ Deno.serve(async req => {
     const { data: product } = check(await query.maybeSingle());
     if (!product) throw new Error('Este produto está indisponível para compra.');
     if (!Number.isInteger(product.preco_centavos) || product.preco_centavos <= 0) throw new Error('Este produto ainda não tem preço configurado.');
+    const daysToAdd = tipo === 'premium' ? (plano === 'semestral' ? 183 : 31) : 0;
     if (tipo === 'apostila') {
       const access = db.from('user_apostilas').select('id').eq('user_id',user.id).eq('apostila_id',product.id).is('revoked_at',null)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
@@ -42,8 +50,8 @@ Deno.serve(async req => {
       mode: tipo === 'premium' ? 'subscription' : 'payment', customer: customerId, client_reference_id:user.id,
       success_url:`${siteUrl()}/?checkout=success&session_id={CHECKOUT_SESSION_ID}#${tipo === 'apostila' ? routes.biblioteca : routes.simulados}`,
       cancel_url:`${siteUrl()}/?checkout=canceled#${tipo === 'apostila' ? routes.apostila : routes.simulados}`,
-      metadata:{ order_id:order!.id, application:'materia' }, payment_method_types:['card'],
-      ...(tipo === 'premium' ? { subscription_data:{ metadata:{ application:'materia',user_id:user.id,plan_id:product.id } } } : {}),
+      metadata:{ order_id:order!.id, application:'materia', ...(tipo === 'premium' ? { days_to_add: String(daysToAdd), plan_slug: product.slug } : {}) }, payment_method_types:['card'],
+      ...(tipo === 'premium' ? { subscription_data:{ metadata:{ application:'materia',user_id:user.id,plan_id:product.id,plan_slug:product.slug,days_to_add:String(daysToAdd) } } } : {}),
       line_items:[{ quantity:1, price_data:{ currency:'brl',unit_amount:product.preco_centavos,product_data:{ name:product.nome || product.titulo },
         ...(tipo === 'premium' ? { recurring:{ interval:'month' as const, interval_count:product.intervalo_quantidade } } : {}) } }],
     }, { idempotencyKey:`materia-checkout-${order!.id}` });

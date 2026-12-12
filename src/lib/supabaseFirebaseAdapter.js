@@ -200,11 +200,22 @@ function couponToRow(value, documentId) {
     codigo: String(value.codigo || documentId || '').toUpperCase(),
     tipo: value.tipo || 'percentual',
     valor: value.valor || 0,
+    limite_total: value.limiteUsos ?? value.limite_total ?? null,
     ativo: value.ativoParaObter ?? value.ativo ?? true,
     valid_from: value.valid_from || null,
-    valid_until: value.valid_until || null,
+    valid_until: value.expiraEmMs ? new Date(value.expiraEmMs).toISOString() : (value.valid_until || null),
     metadata: value,
     updated_at: new Date().toISOString(),
+  }
+}
+
+function normalizeQuota(data) {
+  if (!data || typeof data !== 'object') return null
+  return {
+    isUnlimited: data.is_unlimited === true,
+    disponiveis: typeof data.disponiveis === 'number' ? data.disponiveis : 2,
+    ultimaRenovacaoMs: typeof data.ultima_renovacao_ms === 'number' ? data.ultima_renovacao_ms : null,
+    msParaProxima: typeof data.ms_para_proxima === 'number' ? data.ms_para_proxima : 0,
   }
 }
 
@@ -214,30 +225,45 @@ async function profileSnapshot(userId) {
     client.from('profiles').select('*').eq('id', userId).maybeSingle(),
     client.from('user_apostilas').select('apostila_id,expires_at').eq('user_id', userId).is('revoked_at', null),
     client.from('reading_progress').select('apostila_id,pagina_atual').eq('user_id', userId),
-    client.from('subscriptions').select('id,status,current_period_end,plans(nome,slug)').eq('user_id', userId).in('status', ['active', 'trialing']),
+    client.from('subscriptions').select('id,provider,status,current_period_end,plans(nome,slug)').eq('user_id', userId).in('status', ['active', 'trialing']),
     client.from('user_simulados').select('simulado_id').eq('user_id', userId).is('revoked_at', null),
     client.rpc('has_premium_access'),
   ])
   results.forEach(result => throwIfError(result.error))
   const [{ data: profile }, { data: accesses }, { data: progress }, { data: subscriptions }, { data: simulados }, { data: isPremium }] = results
   if (!profile) return null
+  let serverQuota = null
+  try {
+    const quotaResult = await client.rpc('get_my_simulado_quota')
+    if (!quotaResult.error && quotaResult.data) serverQuota = normalizeQuota(quotaResult.data)
+  } catch { /* fallback para metadata se a migração ainda não foi executada */ }
+  let serverCoupons = []
+  try {
+    const couponsResult = await client.rpc('get_my_coupons')
+    if (!couponsResult.error && Array.isArray(couponsResult.data)) serverCoupons = couponsResult.data
+  } catch { /* sem cupons até a migração ser executada */ }
   const progressoPaginas = Object.fromEntries((progress || []).map((item) => [item.apostila_id, item.pagina_atual]))
-  const activeSubscription = (subscriptions || []).find((item) =>
+  const activeSubscriptions = (subscriptions || []).filter((item) =>
     ['materia-premium', 'materia-premium-semestral'].includes(item.plans?.slug) && new Date(item.current_period_end) > new Date()
   )
+  activeSubscriptions.sort((a, b) => new Date(b.current_period_end) - new Date(a.current_period_end))
+  const activeSubscription = activeSubscriptions[0] || null
+  const possuiAssinaturaStripe = activeSubscriptions.some((item) => item.provider === 'stripe')
   return {
     nome: profile.nome,
     email: profile.email,
     tipoUsuario: profile.tipo_usuario,
     isPremium,
     planoAssinado: activeSubscription?.plans || null,
+    premiumExpiraEm: activeSubscription?.current_period_end || null,
+    possuiAssinaturaStripe,
     bibliotecaIds: (accesses || []).filter(item => !item.expires_at || new Date(item.expires_at) > new Date()).map((item) => item.apostila_id),
     simuladosComprados: (simulados || []).map(item => item.simulado_id),
     simuladosAdicionados: profile.metadata?.simuladosAdicionados || [],
     progressoPaginas,
-    cupons: profile.metadata?.cupons || [],
+    cupons: serverCoupons,
     historico: profile.metadata?.historico || [],
-    cotaSimulados: profile.metadata?.cotaSimulados || null,
+    cotaSimulados: serverQuota || profile.metadata?.cotaSimulados || null,
   }
 }
 
@@ -596,11 +622,6 @@ function createAuthAdapter() {
         }, 120_000)
       })
     },
-    async signInAnonymously() {
-      const { data, error } = await client.auth.signInAnonymously()
-      throwIfError(error)
-      return data
-    },
     async signInWithEmailAndPassword(email, password) {
       const { data, error } = await client.auth.signInWithPassword({ email, password })
       throwIfError(error)
@@ -672,6 +693,38 @@ export function installSupabaseFirebaseAdapter() {
       const { data, error } = await supabase.rpc(tipo === 'apostila' ? 'can_access_apostila' : 'can_access_simulado', { content_id: id })
       throwIfError(error)
       return data === true
+    },
+    async simuladoQuota() {
+      const { data, error } = await supabase.rpc('get_my_simulado_quota')
+      throwIfError(error)
+      return normalizeQuota(data)
+    },
+    async startSimulado(identifier, modo = 'prova', qtd = null) {
+      let result = await supabase.rpc('start_simulado_attempt_v2', { identifier, p_modo: modo, p_qtd: qtd })
+      if (result.error && /start_simulado_attempt_v2/i.test(result.error.message || '')) {
+        result = await supabase.rpc('start_simulado_attempt', { identifier })
+      }
+      throwIfError(result.error)
+      return {
+        questions: (result.data?.questions || []).map(questionFromRow),
+        quota: normalizeQuota(result.data?.quota),
+      }
+    },
+    async listCoupons() {
+      const { data, error } = await supabase.rpc('get_my_coupons')
+      throwIfError(error)
+      return Array.isArray(data) ? data : []
+    },
+    async claimCoupon(codigo) {
+      const { data, error } = await supabase.rpc('claim_coupon', { p_codigo: codigo })
+      throwIfError(error)
+      if (data?.ok === false) throw new Error(data.error || 'Código de cupom inválido.')
+      return data
+    },
+    async activateCoupon(userCouponId) {
+      const { data, error } = await supabase.rpc('activate_user_coupon', { p_user_coupon_id: userCouponId })
+      throwIfError(error)
+      return data
     },
     async pdf(id, preview = false) {
       const { data, error } = await supabase.rpc('get_apostila_pdf', { content_id: id, preview })

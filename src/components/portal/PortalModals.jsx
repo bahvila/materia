@@ -216,9 +216,6 @@ export function AuthModal() {
           <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="" aria-hidden="true" />
           <span>Continuar com o Google</span>
         </LegacyButton>
-        <LegacyButton className="auth-action-button guest-login-button" onLegacyClick="loginVisitanteRapido">
-          <span>Continuar como Visitante</span>
-        </LegacyButton>
       </div>
     </div>
   )

@@ -8,7 +8,8 @@ await db.exec(`
  create role anon; create role authenticated; create role service_role bypassrls;
  create schema auth; create table auth.users(id uuid primary key);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
- grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+ create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('test.jwt',true),''),'{}')::jsonb$$;
+ grant usage on schema auth to anon, authenticated; grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
  create schema storage;
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
@@ -25,6 +26,10 @@ await db.exec(await sql('202611210001_simulado_filters_and_semester.sql'))
 await db.exec(await sql('202611210002_restrict_simulado_question_bank.sql'))
 await db.exec(await sql('202612040001_multi_value_simulado_filters.sql'))
 await db.exec(await sql('202612050001_question_banks.sql'))
+await db.exec(await sql('202612110001_freemium_simulado_quota.sql'))
+await db.exec(await sql('202612110002_server_coupons.sql'))
+await db.exec(await sql('202612110003_coupon_remove_premium.sql'))
+await db.exec(await sql('202612110004_security_hardening.sql'))
 const user = '11111111-1111-4111-8111-111111111111'
 const other = '22222222-2222-4222-8222-222222222222'
 const ap = '33333333-3333-4333-8333-333333333333'
@@ -40,8 +45,8 @@ await db.exec(`
  insert into stripe_checkout_orders(id,user_id,tipo,apostila_id,total_centavos,checkout_session_id) values('${order}','${user}','apostila','${ap}',1499,'cs_ap');
  insert into stripe_checkout_orders(id,user_id,tipo,simulado_id,total_centavos,checkout_session_id) values('${simOrder}','${user}','simulado','${sim}',999,'cs_sim');
 `)
-async function as(role, uid = '') {
-  await db.exec(`reset role; set role ${role}; select set_config('test.uid','${uid}',false);`)
+async function as(role, uid = '', jwt = '{}') {
+  await db.exec(`reset role; set role ${role}; select set_config('test.uid','${uid}',false); select set_config('test.jwt','${jwt}',false);`)
 }
 async function value(query) { return Object.values((await db.query(query)).rows[0])[0] }
 async function denied(query) { await assert.rejects(db.query(query)) }
@@ -158,5 +163,180 @@ assert.deepEqual((await value(`select get_simulado_questions('${sim}')`)).map(q 
 await as('authenticated', user)
 await db.exec(`insert into question_banks(id,questoes) values('TEMP-01','[]')`)
 await db.exec(`delete from question_banks where id='TEMP-01'`)
+
+// Freemium server-side quota tests (1 simulado every 60h, max 2 accumulated)
+const freeStudent = '77777777-7777-4777-8777-777777777777'
+await db.exec(`
+  reset role;
+  insert into auth.users values('${freeStudent}');
+  insert into profiles(id) values('${freeStudent}');
+  update question_banks
+  set questoes = '[{"id":"q1","enunciado":"b1","comentario":"segredo","bloco":"1","metadata":{"Explicacao":"segredo","bloco":"1"}},{"id":"q2","enunciado":"b3","comentario":"segredo2","bloco":"3","metadata":{"Explicacao":"segredo2","bloco":"3"}}]'
+  where id = 'ANAC-01';
+`)
+await as('anon')
+await denied('select get_my_simulado_quota()')
+await denied(`select start_simulado_attempt('${sim}')`)
+await denied('select * from free_simulado_quotas')
+
+await as('authenticated', freeStudent)
+const initialQuota = await value('select get_my_simulado_quota()')
+assert.equal(initialQuota.is_unlimited, false)
+assert.equal(initialQuota.disponiveis, 2)
+assert.equal(initialQuota.ultima_renovacao_ms, null)
+await denied(`insert into free_simulado_quotas(user_id,disponiveis) values('${freeStudent}',2)`)
+
+const attempt1 = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(attempt1.questions.length, 2)
+assert.equal(attempt1.questions[0].comentario, undefined)
+assert.equal(attempt1.questions[0].metadata.Explicacao, undefined)
+assert.equal(attempt1.quota.disponiveis, 1)
+assert.ok(attempt1.quota.ms_para_proxima > 0)
+await denied(`update free_simulado_quotas set disponiveis = 2 where user_id = '${freeStudent}'`)
+
+const attempt2 = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(attempt2.quota.disponiveis, 0)
+await denied(`select start_simulado_attempt('${sim}')`)
+
+await as('service_role')
+await db.exec(`update free_simulado_quotas set ultima_renovacao_at = now() - interval '60 hours 1 minute' where user_id = '${freeStudent}'`)
+await as('authenticated', freeStudent)
+const after60h = await value('select get_my_simulado_quota()')
+assert.equal(after60h.disponiveis, 1)
+const attempt3 = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(attempt3.quota.disponiveis, 0)
+
+await as('service_role')
+await db.exec(`update free_simulado_quotas set ultima_renovacao_at = now() - interval '120 hours 1 minute' where user_id = '${freeStudent}'`)
+await as('authenticated', freeStudent)
+const after120h = await value('select get_my_simulado_quota()')
+assert.equal(after120h.disponiveis, 2)
+assert.equal(after120h.ultima_renovacao_ms, null)
+
+await as('authenticated', other)
+const premiumAttempt = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(premiumAttempt.quota.is_unlimited, true)
+assert.equal(premiumAttempt.questions[0].comentario, 'segredo')
+assert.equal(premiumAttempt.questions[0].metadata.Explicacao, 'segredo')
+
+// Server-validated coupon tests (no default phantom coupons, limits/expiry enforced, real Premium grant)
+const couponStudent = '88888888-8888-4888-8888-888888888888'
+await db.exec(`
+  reset role;
+  insert into auth.users values('${couponStudent}');
+  insert into profiles(id) values('${couponStudent}');
+  insert into coupons(codigo,tipo,ativo,limite_total,metadata) values
+    ('ESGOTADO','premium',true,1,'{"codigo":"ESGOTADO","tipo":"premium","limiteUsos":1,"usosAtuais":1,"ativoParaObter":true}'),
+    ('DESATIVADO','premium',false,10,'{"codigo":"DESATIVADO","tipo":"premium","ativoParaObter":false}'),
+    ('EXPIRADO','premium',true,10,'{"codigo":"EXPIRADO","tipo":"premium","expiraEmMs":1000,"ativoParaObter":true}'),
+    ('ANAC30','premium',true,1,'{"codigo":"ANAC30","tipo":"premium","titulo":"30 dias grátis de Matéria Premium! (ANAC30)","duracaoDias":30,"limiteUsos":1,"usosAtuais":0,"ativoParaObter":true}');
+`)
+await as('anon')
+await denied('select get_my_coupons()')
+await denied(`select claim_coupon('ANAC30')`)
+await denied('select * from user_coupons')
+
+await as('authenticated', freeStudent)
+assert.deepEqual(await value('select get_my_coupons()'), [])
+assert.equal(await value('select has_premium_access()'), false)
+await denied(`insert into user_coupons(user_id,codigo,tipo,titulo) values('${freeStudent}','FORGED','premium','Forged')`)
+assert.equal((await value(`select claim_coupon('INEXISTENTE')`)).ok, false)
+assert.equal((await value(`select claim_coupon('ESGOTADO')`)).ok, false)
+assert.equal((await value(`select claim_coupon('DESATIVADO')`)).ok, false)
+assert.equal((await value(`select claim_coupon('EXPIRADO')`)).ok, false)
+
+const claimed = await value(`select claim_coupon('anac30')`)
+assert.equal(claimed.ok, true)
+assert.equal(claimed.codigo, 'ANAC30')
+assert.equal(claimed.usado, false)
+assert.equal((await value('select get_my_coupons()')).length, 1)
+assert.equal((await value(`select claim_coupon('ANAC30')`)).ok, false)
+
+await as('authenticated', couponStudent)
+assert.equal((await value(`select claim_coupon('ANAC30')`)).ok, false)
+await denied(`select activate_user_coupon('${claimed.id}')`)
+
+await as('authenticated', freeStudent)
+const activated = await value(`select activate_user_coupon('${claimed.id}')`)
+assert.equal(activated.activated, true)
+assert.equal(await value('select has_premium_access()'), true)
+assert.equal((await value('select get_my_coupons()'))[0].usado, true)
+await denied(`select activate_user_coupon('${claimed.id}')`)
+const postCouponAttempt = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(postCouponAttempt.quota.is_unlimited, true)
+assert.equal(postCouponAttempt.questions[0].comentario, 'segredo')
+
+// Coupon that removes Premium and returns account to Free plan
+await db.exec(`
+  reset role;
+  insert into coupons(codigo,tipo,ativo,limite_total,metadata) values
+    ('VOLTARFREE','remover_premium',true,5,'{"codigo":"VOLTARFREE","tipo":"remover_premium","titulo":"Voltar para o plano Grátis (VOLTARFREE)","limiteUsos":5,"usosAtuais":0,"ativoParaObter":true}');
+`)
+await as('authenticated', freeStudent)
+const claimedRemove = await value(`select claim_coupon('VOLTARFREE')`)
+assert.equal(claimedRemove.ok, true)
+assert.equal(claimedRemove.tipo, 'remover_premium')
+assert.equal(claimedRemove.acaoTexto, 'aplicar')
+const removedRes = await value(`select activate_user_coupon('${claimedRemove.id}')`)
+assert.equal(removedRes.activated, true)
+assert.equal(removedRes.tipo, 'remover_premium')
+assert.equal(await value('select has_premium_access()'), false)
+const backToFreeAttempt = await value(`select start_simulado_attempt('${sim}')`)
+assert.equal(backToFreeAttempt.quota.is_unlimited, false)
+assert.equal(backToFreeAttempt.questions[0].comentario, undefined)
+
+// Hardening tests (202612110004): anonymous JWT blocked, server-side sampling, personalized blocked for free, rate limit, profile trigger, Stripe protection
+const bigBank = JSON.stringify(Array.from({ length: 30 }, (_, i) => ({
+  id: `big-${i + 1}`, enunciado: `Questão ${i + 1}`, comentario: `Comentário ${i + 1}`, bloco: '1',
+  metadata: { Enunciado: `Questão ${i + 1}`, Alternativa_Correta: 'A', Explicacao: `Comentário ${i + 1}`, bloco: '1' },
+})))
+await db.exec(`
+  reset role;
+  update question_banks set questoes = '${bigBank}'::jsonb where id = 'ANAC-01';
+  update simulados set configuracao = '{"filtros":{"bloco":["1"]}}' where id = '${sim}';
+  update free_simulado_quotas set disponiveis = 2, ultima_renovacao_at = null where user_id = '${freeStudent}';
+  insert into coupons(codigo,tipo,ativo,limite_total,metadata) values
+    ('VALIDO99','premium',true,5,'{"codigo":"VALIDO99","tipo":"premium","duracaoDias":30,"limiteUsos":5,"usosAtuais":0,"ativoParaObter":true}');
+`)
+
+// Anonymous JWT rejected even if role is authenticated
+await as('authenticated', freeStudent, '{"is_anonymous":true}')
+await denied(`select start_simulado_attempt_v2('${sim}', 'prova', null)`)
+await denied(`select claim_coupon('VALIDO99')`)
+
+// Server-side sampling caps at 20 per block (never leaks all 30) and blocks personalizado for Free user
+await as('authenticated', freeStudent)
+await denied(`select start_simulado_attempt_v2('${sim}', 'personalizado', 30)`)
+const sampledFree = await value(`select start_simulado_attempt_v2('${sim}', 'prova', null)`)
+assert.equal(sampledFree.questions.length, 20)
+assert.equal(sampledFree.questions[0].comentario, undefined)
+
+// Profile trigger prevents non-admin from changing status or uploading >256KB metadata
+await db.exec(`update profiles set status = 'suspenso' where id = '${freeStudent}'`)
+assert.equal(await value(`select status from profiles where id = '${freeStudent}'`), 'ativo')
+await denied(`update profiles set metadata = jsonb_build_object('blob', repeat('a', 270000)) where id = '${freeStudent}'`)
+
+// Rate-limit on claim_coupon blocks brute force after 5 invalid attempts (even when trying a valid code on 6th!)
+await as('authenticated', couponStudent)
+for (let i = 0; i < 4; i++) {
+  assert.equal((await value(`select claim_coupon('ERRADO${i}')`)).ok, false)
+}
+const blockedValid = await value(`select claim_coupon('VALIDO99')`)
+assert.equal(blockedValid.ok, false)
+assert.match(blockedValid.error, /15 minutos/i)
+
+// remover_premium does not cancel a paid Stripe subscription
+await as('authenticated', other)
+const stripeRemoveClaim = await value(`select claim_coupon('VOLTARFREE')`)
+assert.equal(stripeRemoveClaim.ok, true)
+await denied(`select activate_user_coupon('${stripeRemoveClaim.id}')`)
+
+// grant_premium_days restricted to service_role and stacks +31 / +183 days accurately
+await denied(`select grant_premium_days('${couponStudent}', 'materia-premium', 31, 'stripe', 'forged')`)
+await as('service_role')
+const end1 = await value(`select grant_premium_days('${couponStudent}', 'materia-premium', 31, 'stripe', 'sub_stack_1')`)
+const end2 = await value(`select grant_premium_days('${couponStudent}', 'materia-premium-semestral', 183, 'stripe', 'sub_stack_2')`)
+assert.ok(new Date(end2).getTime() - new Date(end1).getTime() >= 182 * 86400000)
+
 await db.close()
-console.log('Payment access tests passed: public catalog, private content, forged grants, purchases, isolation, idempotency, refunds, premium and expiry.')
+console.log('Payment access tests passed: public catalog, private content, forged grants, purchases, isolation, idempotency, refunds, premium, expiry, freemium quota, server coupons and security hardening.')

@@ -144,10 +144,13 @@
         let acaoPendentePosLogin = null;
         let checkoutAtual = null;
 
-        const cuponsIniciaisPadrao = [
-            { id: 'cupom-100-apostila', titulo: '100% de desconto em qualquer apostila, para sempre!', expira: 'nunca', acaoTexto: 'usar', tipo: 'apostila', usado: false },
-            { id: 'cupom-1mes-premium', titulo: '1 mês de Matéria premium!', expira: '28 dias', acaoTexto: 'ativar', tipo: 'premium', usado: false }
-        ];
+        const IDS_CUPONS_LEGADO_IGNORADOS = new Set(['cupom-100-apostila', 'cupom-1mes-premium']);
+
+        function filtrarCuponsValidos(lista) {
+            return (Array.isArray(lista) ? lista : []).filter(
+                c => c && !IDS_CUPONS_LEGADO_IGNORADOS.has(String(c.id || ''))
+            );
+        }
 
         const apostilaPadraoAdmin = {
             id: "admin-default",
@@ -177,11 +180,13 @@
                         tipoUsuario: dados.tipoUsuario || 'aluno',
                         isPremium: dados.isPremium || false,
                         planoAssinado: dados.planoAssinado || null,
+                        premiumExpiraEm: dados.premiumExpiraEm || null,
+                        possuiAssinaturaStripe: dados.possuiAssinaturaStripe === true,
                         bibliotecaIds: dados.bibliotecaIds || [],
                         simuladosComprados: dados.simuladosComprados || [],
                         simuladosAdicionados: dados.simuladosAdicionados || [],
                         progressoPaginas: dados.progressoPaginas || {},
-                        cupons: dados.cupons || cuponsIniciaisPadrao,
+                        cupons: filtrarCuponsValidos(dados.cupons),
                         cotaSimulados: dados.cotaSimulados || null
                     };
                 } else {
@@ -193,7 +198,7 @@
                         bibliotecaIds: [],
                         simuladosAdicionados: [],
                         progressoPaginas: {},
-                        cupons: cuponsIniciaisPadrao,
+                        cupons: [],
                         cotaSimulados: null,
                         criadoEm: firebase.firestore.FieldValue.serverTimestamp()
                     };
@@ -300,16 +305,6 @@
             });
         }
 
-        function loginVisitanteRapido() {
-            auth.signInAnonymously().then(() => {
-                fecharModal('modal-auth');
-                mostrarToast('success', 'Você entrou como visitante. Seus dados desta sessão já podem ser salvos.', { title: 'Acesso liberado' });
-            }).catch(err => {
-                console.error("Erro no login anônimo Supabase:", err);
-                mostrarToast('error', 'Não foi possível entrar como visitante. Verifique a configuração de autenticação.', { title: 'Falha no acesso' });
-            });
-        }
-
         function fecharPopoversCabecalho() {
             const popUsuario = document.getElementById('popover-usuario');
             const btnUsuario = document.getElementById('btn-usuario-topo');
@@ -412,7 +407,7 @@
 
         auth.onAuthStateChanged(async user => {
             if (user) {
-                const primeiroNome = user.displayName ? user.displayName.split(' ')[0].toUpperCase() : 'VISITANTE';
+                const primeiroNome = user.displayName ? user.displayName.split(' ')[0].toUpperCase() : 'USUÁRIO';
                 usuarioAtual = { uid: user.uid, nome: primeiroNome, email: user.email || "" };
                 await carregarOuCriarPerfilFirestore(user);
                 verificarRetornoPagamento();
@@ -442,19 +437,41 @@
             }
         });
 
+        function diasRestantesPremium() {
+            if (!perfilFirestore.isPremium || !perfilFirestore.premiumExpiraEm) return 0;
+            const ms = Date.parse(perfilFirestore.premiumExpiraEm) - Date.now();
+            return ms > 0 ? Math.ceil(ms / 86400000) : 0;
+        }
+
+        function podeAssinarOuTrocarPlano() {
+            if (!perfilFirestore.isPremium) return true;
+            if (!perfilFirestore.premiumExpiraEm) return false;
+            return diasRestantesPremium() <= 32;
+        }
+
         function atualizarModalPremium() {
             const isPremium = perfilFirestore.isPremium === true;
             const slugAtivo = perfilFirestore.planoAssinado?.slug || '';
+            const podeTrocar = podeAssinarOuTrocarPlano();
+            const diasRest = diasRestantesPremium();
             const btnGratis = document.getElementById('btn-plano-gratis');
             const btnMensal = document.getElementById('btn-plano-mensal');
             const btnSemestral = document.getElementById('btn-plano-semestral');
 
-            const configurarBotaoPlano = (botao, ativo, textoPadrao) => {
+            const configurarBotaoPlano = (botao, ehAtual, textoPadrao) => {
                 if (!botao) return;
-                botao.textContent = ativo ? 'PLANO ATUAL' : textoPadrao;
-                botao.disabled = ativo;
-                botao.classList.toggle('is-current-plan', ativo);
-                botao.classList.toggle('premium-plan-cta--highlight', !ativo);
+                const bloqueadoPorJanela = isPremium && !podeTrocar;
+                if (bloqueadoPorJanela) {
+                    botao.textContent = ehAtual ? 'PLANO ATUAL' : 'DISPONÍVEL EM BREVE';
+                    botao.disabled = true;
+                    botao.classList.toggle('is-current-plan', ehAtual);
+                    botao.classList.remove('premium-plan-cta--highlight');
+                } else {
+                    botao.textContent = textoPadrao;
+                    botao.disabled = false;
+                    botao.classList.remove('is-current-plan');
+                    botao.classList.add('premium-plan-cta--highlight');
+                }
             };
 
             if (btnGratis) {
@@ -475,10 +492,18 @@
 
             const currentBox = document.getElementById('premium-plan-current');
             const currentName = document.getElementById('premium-plan-current-name');
+            const btnGerenciar = currentBox?.querySelector('button');
             if (currentBox) currentBox.hidden = !isPremium;
-            if (currentName) currentName.textContent = perfilFirestore.planoAssinado?.nome || 'Matéria Premium ativo';
+            if (currentName) {
+                const nomeBase = perfilFirestore.planoAssinado?.nome || 'Matéria Premium ativo';
+                const sufixoDias = diasRest > 0 && diasRest < 3650
+                    ? ` · ${diasRest} ${diasRest === 1 ? 'dia restante' : 'dias restantes'}`
+                    : '';
+                currentName.textContent = `${nomeBase}${sufixoDias}`;
+            }
+            if (btnGerenciar) btnGerenciar.hidden = !perfilFirestore.possuiAssinaturaStripe;
 
-            if (isPremium && checkoutAtual?.tipo === 'premium' && document.getElementById('modal-pagamento')?.classList.contains('active')) {
+            if (isPremium && !podeTrocar && checkoutAtual?.tipo === 'premium' && document.getElementById('modal-pagamento')?.classList.contains('active')) {
                 fecharModal('modal-pagamento');
                 mudarSeparador('premium');
             }
@@ -533,54 +558,76 @@
             if (aba === 'meus') renderizarMeusCupons();
         }
 
+        let processandoCupom = false;
         async function confirmarCodigoCupom() {
+            if (processandoCupom) return;
             const input = document.getElementById('input-codigo-cupom');
-            const codigo = input.value.trim().toUpperCase();
-            if (!codigo) return;
+            const codigo = (input?.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (!codigo) {
+                mostrarToast('warning', 'Digite um código de cupom para confirmar.', { title: 'Código obrigatório' });
+                return;
+            }
 
             exigirLoginPrimeiro(async () => {
-                const novaListaCupons = [...(perfilFirestore.cupons || [])];
-
-                if (codigo === 'PREMIUM' || codigo === 'MATERIA30') {
-                    novaListaCupons.unshift({
-                        id: 'cupom-' + Date.now(),
-                        titulo: '1 mês de Matéria premium!',
-                        expira: '28 dias',
-                        acaoTexto: 'ativar',
-                        tipo: 'premium',
-                        usado: false
-                    });
-                } else {
-                    mostrarToast('warning', 'Código de cupom inválido.');
+                if (!window.materiaPayments?.claimCoupon) {
+                    mostrarToast('error', 'Validação de cupons no servidor indisponível.', { title: 'Cupom indisponível' });
                     return;
                 }
-
-                await atualizarDadosUsuarioNoFirestore({ cupons: novaListaCupons });
-                input.value = '';
-                alternarAbaCupom('meus');
-                mostrarToast('success', `O cupom ${codigo} foi adicionado à sua conta.`, { title: 'Cupom recebido' });
+                processandoCupom = true;
+                try {
+                    const cupomRecebido = await window.materiaPayments.claimCoupon(codigo);
+                    try {
+                        perfilFirestore.cupons = filtrarCuponsValidos(await window.materiaPayments.listCoupons());
+                    } catch (_) {
+                        perfilFirestore.cupons = [cupomRecebido, ...filtrarCuponsValidos(perfilFirestore.cupons)];
+                    }
+                    if (input) input.value = '';
+                    alternarAbaCupom('meus');
+                    mostrarToast('success', `O cupom ${codigo} foi adicionado à sua conta.`, { title: 'Cupom recebido' });
+                } catch (error) {
+                    mostrarToast('warning', error?.message || 'Não foi possível validar este código de cupom.', { title: 'Cupom indisponível' });
+                } finally {
+                    processandoCupom = false;
+                }
             });
         }
 
         function renderizarMeusCupons() {
             const container = document.getElementById('lista-meus-cupons-DOM');
+            if (!container) return;
+            container.replaceChildren();
             if (!usuarioAtual) {
-                container.innerHTML = `<p style="text-align:center; font-size:13px; color:#666;">Faça login para visualizar seus cupons salvos na nuvem.</p>`;
+                const p = document.createElement('p');
+                p.style.cssText = 'text-align:center; font-size:13px; color:#666;';
+                p.textContent = 'Faça login para visualizar seus cupons salvos na nuvem.';
+                container.appendChild(p);
                 return;
             }
 
-            const disponiveis = (perfilFirestore.cupons || []).filter(c => !c.usado && c.tipo !== 'apostila');
+            const disponiveis = filtrarCuponsValidos(perfilFirestore.cupons).filter(c => !c.usado && c.tipo !== 'apostila');
             if (disponiveis.length === 0) {
-                container.innerHTML = `<p style="text-align:center; font-size:13px; color:#666;">Nenhum cupom disponível no momento.</p>`;
+                const p = document.createElement('p');
+                p.style.cssText = 'text-align:center; font-size:13px; color:#666;';
+                p.textContent = 'Nenhum cupom disponível no momento.';
+                container.appendChild(p);
                 return;
             }
-            container.innerHTML = disponiveis.map(c => `
-                <div class="card-meu-cupom">
-                    <h5>${c.titulo}</h5>
-                    <div class="expira-texto">expira em: ${c.expira}</div>
-                    <button class="btn-usar-cupom-full" onclick="executarAcaoCupom('${c.id}')">${c.acaoTexto}</button>
-                </div>
-            `).join('');
+            disponiveis.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'card-meu-cupom';
+                const titulo = document.createElement('h5');
+                titulo.textContent = c.titulo || c.codigo || 'Cupom';
+                const expira = document.createElement('div');
+                expira.className = 'expira-texto';
+                expira.textContent = `benefício: ${c.expira || 'Matéria Premium'}`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-usar-cupom-full';
+                btn.textContent = c.acaoTexto || 'ativar';
+                btn.onclick = () => executarAcaoCupom(c.id);
+                card.append(titulo, expira, btn);
+                container.appendChild(card);
+            });
         }
 
 let aguardandoEscolherApostilaParaCupom = false;
@@ -608,14 +655,38 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         async function executarAcaoCupom(idCupom) {
-            const lista = [...(perfilFirestore.cupons || [])];
+            if (processandoCupom) return;
+            const lista = filtrarCuponsValidos(perfilFirestore.cupons);
             const cupom = lista.find(c => c.id === idCupom);
             if (!cupom) return;
 
-            document.getElementById('popover-cupons').classList.remove('active');
+            document.getElementById('popover-cupons')?.classList.remove('active');
 
-            if (cupom.tipo === 'premium') {
-                mostrarToast('info', 'Este benefício precisa ser validado pelo servidor. Assine o Premium para liberar todos os conteúdos.');
+            if (cupom.tipo === 'premium' || cupom.tipo === 'remover_premium') {
+                if (!window.materiaPayments?.activateCoupon) {
+                    mostrarToast('error', 'Ativação de cupons no servidor indisponível.', { title: 'Erro ao ativar cupom' });
+                    return;
+                }
+                processandoCupom = true;
+                try {
+                    await window.materiaPayments.activateCoupon(cupom.id);
+                    if (usuarioAtual) {
+                        await carregarOuCriarPerfilFirestore({
+                            uid: usuarioAtual.uid,
+                            displayName: usuarioAtual.nome,
+                            email: usuarioAtual.email,
+                        });
+                    }
+                    if (cupom.tipo === 'remover_premium') {
+                        mostrarToast('info', 'Seu acesso Matéria Premium foi removido. Sua conta voltou para o plano Grátis.', { title: 'Plano atualizado' });
+                    } else {
+                        mostrarToast('success', 'Seu acesso Matéria Premium foi ativado com sucesso!', { title: 'Cupom ativado' });
+                    }
+                } catch (error) {
+                    mostrarToast('warning', error?.message || 'Não foi possível aplicar este cupom.', { title: 'Cupom não aplicado' });
+                } finally {
+                    processandoCupom = false;
+                }
             } else {
                 // Cupom de Apostila Grátis
                 idCupomPendenteParaApostila = idCupom;
@@ -654,10 +725,19 @@ let aguardandoEscolherApostilaParaCupom = false;
         async function carregarApostilasDoFirebase() { /* Apostilas desativadas; tela preservada nos arquivos. */ }
 
         function executarBuscaInicial() {
-            const termo = document.getElementById('input-busca-home').value.trim();
-            mudarSeparador('apostila');
-            if (termo) aplicarTagApostila(termo);
+            const inputHome = document.getElementById('input-busca-home');
+            const termo = (inputHome?.value || '').trim();
+            mudarSeparador('simulados');
+            abrirCatalogoSimulados();
+            const inputCat = document.getElementById('input-busca-catalogo-simulado');
+            if (inputCat) {
+                inputCat.value = termo;
+                renderizarListaSimulados();
+            }
         }
+        document.getElementById('input-busca-home')?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') executarBuscaInicial();
+        });
 
         function togglePopoverFiltroApostila() {
             document.getElementById('popover-filtro-apostila').classList.toggle('active');
@@ -766,8 +846,8 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function abrirCheckoutPagamento(nomeItem, valorItem, tipoItem, plano) {
-            if (tipoItem === 'premium' && perfilFirestore.isPremium === true) {
-                abrirModal('modal-premium');
+            if (tipoItem === 'premium' && !podeAssinarOuTrocarPlano()) {
+                mostrarToast('info', `Você ainda tem ${diasRestantesPremium()} dias de Matéria Premium. A renovação ou troca de plano é liberada quando faltarem no máximo 32 dias.`, { title: 'Plano ativo' });
                 return;
             }
             fecharModal('modal-premium');
@@ -775,7 +855,7 @@ let aguardandoEscolherApostilaParaCupom = false;
             document.getElementById('item-checkout-nome').innerText = nomeItem;
             document.getElementById('item-checkout-valor').innerText = `R$ ${valorItem}`;
             document.getElementById('subtitulo-checkout-modal').textContent = tipoItem === 'premium'
-                ? `Renovação automática a cada ${plano === 'semestral' ? '6 meses' : 'mês'}. Cancele em Gerenciar assinatura.`
+                ? `Adiciona ${plano === 'semestral' ? '183 dias' : '31 dias'} de Matéria Premium. Cancele quando quiser em Gerenciar assinatura.`
                 : 'Pagamento único';
             abrirModal('modal-pagamento');
         }
@@ -785,9 +865,9 @@ let aguardandoEscolherApostilaParaCupom = false;
             if (pagamentoEmAndamento || !checkoutAtual) return;
             const pedido = checkoutAtual;
             exigirLoginPrimeiro(async () => {
-                if (pedido.tipo === 'premium' && perfilFirestore.isPremium === true) {
+                if (pedido.tipo === 'premium' && !podeAssinarOuTrocarPlano()) {
                     fecharModal('modal-pagamento');
-                    abrirModal('modal-premium');
+                    mostrarToast('info', `Você ainda tem ${diasRestantesPremium()} dias de Matéria Premium. A renovação ou troca de plano é liberada quando faltarem no máximo 32 dias.`, { title: 'Plano ativo' });
                     return;
                 }
                 pagamentoEmAndamento = true;
@@ -797,7 +877,9 @@ let aguardandoEscolherApostilaParaCupom = false;
                 catch (error) {
                     if (error.code === 'PREMIUM_ACTIVE' && usuarioAtual) {
                         await carregarOuCriarPerfilFirestore({ uid: usuarioAtual.uid, displayName: usuarioAtual.nome, email: usuarioAtual.email });
-                        if (perfilFirestore.isPremium) return;
+                        mostrarToast('info', error.message, { title: 'Plano ativo' });
+                        fecharModal('modal-pagamento');
+                        return;
                     }
                     mostrarToast('error', error.message, { title: 'Pagamento não iniciado' });
                 }
@@ -1588,6 +1670,24 @@ let aguardandoEscolherApostilaParaCupom = false;
             }
         }
 
+        function usuarioTemAcessoIlimitadoSimulados() {
+            return usuarioEhPremium() || ['admin', 'super_admin'].includes(perfilFirestore.tipoUsuario);
+        }
+
+        async function sincronizarCotaSimuladosDoServidor() {
+            if (!usuarioAtual || !window.materiaPayments?.simuladoQuota) return;
+            try {
+                const cotaServidor = await window.materiaPayments.simuladoQuota();
+                if (cotaServidor) {
+                    perfilFirestore.cotaSimulados = {
+                        disponiveis: cotaServidor.disponiveis,
+                        ultimaRenovacaoMs: cotaServidor.ultimaRenovacaoMs,
+                    };
+                    atualizarIndicadorCotaSimulados();
+                }
+            } catch (_) { /* mantém cota local se RPC ainda não estiver disponível */ }
+        }
+
         function fluxoClicarSimuladoParaConfigurar(nomeClicado, idClicado) {
             if (nomeClicado) simuladoAtivoNome = nomeClicado;
             if (idClicado) simuladoAtivoId = idClicado;
@@ -1606,16 +1706,12 @@ let aguardandoEscolherApostilaParaCupom = false;
                     simuladoAtivoMetadata = { questoes_banca: 20, tempo_banca: 60, incluirModoPersonalizado: true, textoModoProva: '' };
                 }
 
-                try {
-                    if (!simuladoAtivoMetadata.uuid) {
-                        mostrarToast('error', 'Simulado indisponível.', { title: 'Acesso ao simulado' });
-                        return;
-                    }
-                    if (!await window.materiaPayments.access('simulado', simuladoAtivoMetadata.uuid)) {
-                        abrirModal('modal-premium');
-                        return;
-                    }
-                } catch (error) { mostrarToast('error', error.message, { title: 'Acesso ao simulado' }); return; }
+                if (!simuladoAtivoMetadata.uuid) {
+                    mostrarToast('error', 'Simulado indisponível.', { title: 'Acesso ao simulado' });
+                    return;
+                }
+
+                await sincronizarCotaSimuladosDoServidor();
 
                 const tempoProvaEl = document.getElementById('txt-banca-tempo');
                 if (tempoProvaEl) tempoProvaEl.innerHTML = `Tempo de <strong>${simuladoAtivoMetadata.tempo_banca || 60} min</strong>`;
@@ -1636,8 +1732,9 @@ let aguardandoEscolherApostilaParaCupom = false;
                 if (gridModos) gridModos.classList.toggle('modo-unico', !incluirPersonalizado);
 
                 const isPremium = usuarioEhPremium();
+                const acessoIlimitado = usuarioTemAcessoIlimitadoSimulados();
                 const cotaAtual = obterCotaSimuladosAtual({ persistirSeRenovou: true });
-                const semCota = !isPremium && cotaAtual.disponiveis <= 0;
+                const semCota = !acessoIlimitado && cotaAtual.disponiveis <= 0;
                 aplicarEstadoBotaoModalModo(
                     document.getElementById('btn-iniciar-prova'),
                     semCota,
@@ -1700,7 +1797,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 avisarRecursoPremium('O Modo Simulado Personalizado é uma ferramenta exclusiva para assinantes Matéria Premium.');
                 return;
             }
-            if (!usuarioEhPremium()) {
+            if (!usuarioTemAcessoIlimitadoSimulados()) {
                 const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
                 if (cota.disponiveis <= 0) {
                     avisarRecursoPremium(`Você atingiu o limite de 2 simulados do plano grátis. Renova 1 em ${formatarTempoRenovacaoCota(cota.msParaProxima)}. Assine o Matéria Premium para fazer simulados ilimitados.`);
@@ -1723,19 +1820,36 @@ let aguardandoEscolherApostilaParaCupom = false;
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-prova').classList.add('active');
             document.getElementById('titulo-questao-prova').textContent = '';
-            document.getElementById('enunciado-questao-prova').innerText = "Carregando questões do banco de dados Firebase...";
+            document.getElementById('enunciado-questao-prova').innerText = "Carregando questões do simulado...";
             document.getElementById('lista-alternativas-prova').innerHTML = "";
             respostasUsuario = [];
 
             try {
-                // Busca direto na coleção com o ID do simulado (criada pelo Painel Admin)
-                let snapshot = await db.collection(simuladoAtivoId).get();
-                let todas = snapshot.docs.map(doc => doc.data());
+                let todas = [];
+                if (window.materiaPayments?.startSimulado) {
+                    const modoServidor = modo === 'personalizado' ? 'personalizado' : 'prova';
+                    const tentativa = await window.materiaPayments.startSimulado(simuladoAtivoId, modoServidor, configSimulado.questoes);
+                    todas = tentativa.questions || [];
+                    if (tentativa.quota && !tentativa.quota.isUnlimited) {
+                        perfilFirestore.cotaSimulados = {
+                            disponiveis: tentativa.quota.disponiveis,
+                            ultimaRenovacaoMs: tentativa.quota.ultimaRenovacaoMs,
+                        };
+                        atualizarIndicadorCotaSimulados();
+                    }
+                } else {
+                    // Fallback para ambientes de teste sem RPC start_simulado_attempt
+                    let snapshot = await db.collection(simuladoAtivoId).get();
+                    todas = snapshot.docs.map(doc => doc.data());
 
-                // Fallback caso ainda haja questões na estrutura antiga
-                if (todas.length === 0) {
-                    let snapGeral = await db.collection("questoes").where("simuladoId", "==", simuladoAtivoId).get();
-                    todas = snapGeral.docs.map(doc => doc.data());
+                    if (todas.length === 0) {
+                        let snapGeral = await db.collection("questoes").where("simuladoId", "==", simuladoAtivoId).get();
+                        todas = snapGeral.docs.map(doc => doc.data());
+                    }
+
+                    if (todas.length > 0 && !usuarioTemAcessoIlimitadoSimulados()) {
+                        await consumirUmSimuladoCota();
+                    }
                 }
 
                 if (todas.length === 0) {
@@ -1745,10 +1859,15 @@ let aguardandoEscolherApostilaParaCupom = false;
                 }
 
                 listaQuestoes = selecionarQuestoesDaProva(todas, configSimulado.questoes);
-                await consumirUmSimuladoCota();
             } catch (e) {
                 console.error("Erro ao carregar questões:", e);
-                mostrarToast('error', 'Não foi possível carregar as questões do simulado.', { title: 'Erro de conexão' });
+                const msg = e?.message || 'Não foi possível carregar as questões do simulado.';
+                if (/limite/i.test(msg)) {
+                    avisarRecursoPremium(msg);
+                    await sincronizarCotaSimuladosDoServidor();
+                } else {
+                    mostrarToast('error', msg, { title: 'Erro ao iniciar simulado' });
+                }
                 voltarParaLobbySimulado();
                 return;
             }
@@ -1811,28 +1930,36 @@ let aguardandoEscolherApostilaParaCupom = false;
 
             const estado = respostasUsuario[index];
             const containerAlts = document.getElementById('lista-alternativas-prova');
+            containerAlts.replaceChildren();
 
-            containerAlts.innerHTML = estado.ordemExibida.map((alt, i) => {
+            estado.ordemExibida.forEach((alt, i) => {
                 let classeBtn = "btn-alternativa-borda";
-                let desativado = "";
+                let desativado = false;
 
                 if (estado.respondida) {
                     if (!configSimulado.feedback) {
                         if (estado.indiceEscolhido === i) classeBtn += " selecionada";
                     } else {
-                        desativado = "disabled";
+                        desativado = true;
                         if (alt.tipo === 'correta') classeBtn += " correta";
                         else if (estado.indiceEscolhido === i && !estado.acertou) classeBtn += " incorreta";
                     }
                 }
 
-                return `
-                    <div class="item-alternativa-linha">
-                        <div class="letra-fora">${letrasAlternativas[i]})</div>
-                        <button class="${classeBtn}" ${desativado} onclick="assinalarAlternativa(${i})">${alt.texto}</button>
-                    </div>
-                `;
-            }).join('');
+                const linha = document.createElement('div');
+                linha.className = 'item-alternativa-linha';
+                const letra = document.createElement('div');
+                letra.className = 'letra-fora';
+                letra.textContent = `${letrasAlternativas[i]})`;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = classeBtn;
+                btn.disabled = desativado;
+                btn.textContent = alt.texto;
+                btn.onclick = () => assinalarAlternativa(i);
+                linha.append(letra, btn);
+                containerAlts.appendChild(linha);
+            });
 
             const btnAvancar = document.getElementById('btn-avancar-questao');
             if (index + 1 === listaQuestoes.length) {
@@ -1861,6 +1988,75 @@ let aguardandoEscolherApostilaParaCupom = false;
             } else {
                 finalizarSimulado();
             }
+        }
+
+        let confirmandoFinalizacaoTeclado = false;
+        async function confirmarFinalizacaoPeloTeclado() {
+            if (confirmandoFinalizacaoTeclado) return;
+            confirmandoFinalizacaoTeclado = true;
+            try {
+                const respondidas = respostasUsuario.filter(r => r && r.respondida).length;
+                const total = listaQuestoes.length;
+                const confirmado = await confirmarAcao({
+                    title: 'Finalizar simulado?',
+                    message: `Você respondeu ${respondidas} de ${total} ${total === 1 ? 'questão' : 'questões'}. Deseja encerrar a prova e ver o gabarito?`,
+                    confirmLabel: 'Finalizar',
+                    cancelLabel: 'Continuar revisando',
+                });
+                if (confirmado) finalizarSimulado();
+            } finally {
+                confirmandoFinalizacaoTeclado = false;
+            }
+        }
+
+        if (!window.__portalProvaKeyListenerBound) {
+            window.__portalProvaKeyListenerBound = true;
+            document.addEventListener('keydown', (event) => {
+                if (event.ctrlKey || event.metaKey || event.altKey) return;
+                const abaSimuladosAtiva = document.getElementById('simulados')?.classList.contains('active');
+                const viewProvaAtiva = document.getElementById('sim-view-prova')?.classList.contains('active');
+                if (!abaSimuladosAtiva || !viewProvaAtiva || !listaQuestoes.length) return;
+                if (document.querySelector('.modal-overlay.active, .materia-confirm-backdrop, [role="alertdialog"]')) return;
+                const alvo = event.target;
+                if (alvo && (alvo.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName))) return;
+
+                const tecla = event.key;
+                const idxNumero = ['1', '2', '3', '4', '5'].indexOf(tecla);
+                const idxLetra = ['a', 'b', 'c', 'd', 'e'].indexOf(String(tecla || '').toLowerCase());
+                const idxAlternativa = idxNumero >= 0 ? idxNumero : idxLetra;
+
+                if (idxAlternativa >= 0) {
+                    const estado = respostasUsuario[questaoAtualIndex];
+                    if (!estado || idxAlternativa >= estado.ordemExibida.length) return;
+                    if (estado.respondida && configSimulado.feedback) return;
+                    event.preventDefault();
+                    assinalarAlternativa(idxAlternativa);
+                    return;
+                }
+
+                if (tecla === 'Enter') {
+                    event.preventDefault();
+                    if (questaoAtualIndex + 1 < listaQuestoes.length) {
+                        mostrarQuestaoProva(questaoAtualIndex + 1);
+                    } else {
+                        confirmarFinalizacaoPeloTeclado();
+                    }
+                    return;
+                }
+
+                if (tecla === 'ArrowRight') {
+                    event.preventDefault();
+                    if (questaoAtualIndex + 1 < listaQuestoes.length) {
+                        mostrarQuestaoProva(questaoAtualIndex + 1);
+                    }
+                    return;
+                }
+
+                if (tecla === 'ArrowLeft') {
+                    event.preventDefault();
+                    navegarQuestaoAnterior();
+                }
+            });
         }
 
         function iniciarCronometroProva() {
@@ -1937,7 +2133,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 questoesSalvas: listaQuestoes
             };
 
-            if (usuarioAtual) {
+            if (usuarioAtual && usuarioEhPremium()) {
                 try {
                     await db.collection("usuarios").doc(usuarioAtual.uid).collection("historico").add(novoRegisto);
                     await carregarHistoricoDoFirestore();
@@ -1969,7 +2165,17 @@ let aguardandoEscolherApostilaParaCupom = false;
             const q = r.questaoOriginal;
             let letraCorreta = "A";
 
-            const htmlAlternativas = r.ordemExibida.map((alt, i) => {
+            const painelEsq = document.getElementById('revisao-questao-esquerda');
+            painelEsq.replaceChildren();
+            const h2 = document.createElement('h2');
+            h2.style.cssText = 'margin:0 0 12px 0; font-size:24px;';
+            h2.textContent = tituloQuestao(q, index);
+            const enunciadoEl = document.createElement('p');
+            enunciadoEl.style.cssText = 'font-size:14.5px; line-height:1.6; margin-bottom:20px;';
+            enunciadoEl.textContent = q.Enunciado || q.enunciado || '';
+            painelEsq.append(h2, enunciadoEl);
+
+            r.ordemExibida.forEach((alt, i) => {
                 let classe = "btn-alternativa-borda";
                 if (alt.tipo === 'correta') {
                     classe += " correta";
@@ -1978,20 +2184,18 @@ let aguardandoEscolherApostilaParaCupom = false;
                     classe += " incorreta";
                 }
 
-                return `
-                    <div class="item-alternativa-linha">
-                        <div class="letra-fora">${letrasAlternativas[i]})</div>
-                        <div class="${classe}" style="cursor:default;">${alt.texto}</div>
-                    </div>
-                `;
-            }).join('');
-
-            document.getElementById('revisao-questao-esquerda').innerHTML = `
-                <h2 style="margin:0 0 12px 0; font-size:24px;"></h2>
-                <p style="font-size:14.5px; line-height:1.6; margin-bottom:20px;">${q.Enunciado || q.enunciado}</p>
-                ${htmlAlternativas}
-            `;
-            document.querySelector('#revisao-questao-esquerda h2').textContent = tituloQuestao(q, index);
+                const linha = document.createElement('div');
+                linha.className = 'item-alternativa-linha';
+                const letra = document.createElement('div');
+                letra.className = 'letra-fora';
+                letra.textContent = `${letrasAlternativas[i]})`;
+                const textoAlt = document.createElement('div');
+                textoAlt.className = classe;
+                textoAlt.style.cursor = 'default';
+                textoAlt.textContent = alt.texto;
+                linha.append(letra, textoAlt);
+                painelEsq.appendChild(linha);
+            });
 
             document.getElementById('revisao-letra-correta').innerText = `Alternativa correta: ${letraCorreta}`;
             const boxJustificativa = document.getElementById('revisao-texto-justificativa');
@@ -2030,15 +2234,40 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         async function refazerMesmoSimulado() {
-            if (!usuarioEhPremium()) {
+            if (!usuarioTemAcessoIlimitadoSimulados()) {
                 const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
                 if (cota.disponiveis <= 0) {
                     avisarRecursoPremium(`Você atingiu o limite de 2 simulados do plano grátis. Renova 1 em ${formatarTempoRenovacaoCota(cota.msParaProxima)}. Assine o Matéria Premium para fazer simulados ilimitados.`);
                     return;
                 }
-                await consumirUmSimuladoCota();
+                if (window.materiaPayments?.startSimulado) {
+                    try {
+                        const tentativa = await window.materiaPayments.startSimulado(simuladoAtivoId);
+                        if (tentativa.quota && !tentativa.quota.isUnlimited) {
+                            perfilFirestore.cotaSimulados = {
+                                disponiveis: tentativa.quota.disponiveis,
+                                ultimaRenovacaoMs: tentativa.quota.ultimaRenovacaoMs,
+                            };
+                            atualizarIndicadorCotaSimulados();
+                        }
+                        if (tentativa.questions?.length) {
+                            listaQuestoes = tentativa.questions;
+                        }
+                    } catch (error) {
+                        const msg = error?.message || 'Não foi possível reiniciar o simulado.';
+                        if (/limite/i.test(msg)) {
+                            avisarRecursoPremium(msg);
+                            await sincronizarCotaSimuladosDoServidor();
+                        } else {
+                            mostrarToast('error', msg, { title: 'Erro ao refazer simulado' });
+                        }
+                        return;
+                    }
+                } else {
+                    await consumirUmSimuladoCota();
+                }
             }
-            listaQuestoes = selecionarQuestoesDaProva(listaQuestoes, listaQuestoes.length);
+            listaQuestoes = selecionarQuestoesDaProva(listaQuestoes, configSimulado.questoes || listaQuestoes.length);
             respostasUsuario = [];
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-prova').classList.add('active');
@@ -2075,21 +2304,54 @@ let aguardandoEscolherApostilaParaCupom = false;
             }
 
             if (historicoProvas.length === 0) {
-                container.innerHTML = `<p style="grid-column: 1/-1; color:#666;">Nenhum simulado realizado ainda na sua conta.</p>`;
+                container.replaceChildren();
+                const vazio = document.createElement('p');
+                vazio.style.cssText = 'grid-column: 1/-1; color:#666;';
+                vazio.textContent = 'Nenhum simulado realizado ainda na sua conta.';
+                container.appendChild(vazio);
                 return;
             }
 
-            container.innerHTML = historicoProvas.map((item, idx) => `
-                <div class="card-item-historico" title="Clique para abrir o Gabarito desta prova" onclick="reabrirGabaritoDoHistorico(${idx})">
-                    <div class="hist-data">${item.data}</div>
-                    <h4>${item.titulo}</h4>
-                    <div class="hist-linha-dados">
-                        <div class="hist-info-esq">${item.qtdQuestoes} Questões<br>${item.tempoMinutos} Minutos</div>
-                        <div class="hist-nota-dir">${item.notaFormatada}</div>
-                    </div>
-                    <button class="btn-hist-refazer" onclick="event.stopPropagation(); refazerAPartirDoHistorico(${idx});">Refazer</button>
-                </div>
-            `).join('');
+            container.replaceChildren();
+            historicoProvas.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.className = 'card-item-historico';
+                card.title = 'Clique para abrir o Gabarito desta prova';
+                card.onclick = () => reabrirGabaritoDoHistorico(idx);
+
+                const dataEl = document.createElement('div');
+                dataEl.className = 'hist-data';
+                dataEl.textContent = item.data || '';
+
+                const tituloEl = document.createElement('h4');
+                tituloEl.textContent = item.titulo || 'Simulado';
+
+                const linha = document.createElement('div');
+                linha.className = 'hist-linha-dados';
+                const esq = document.createElement('div');
+                esq.className = 'hist-info-esq';
+                esq.append(
+                    document.createTextNode(`${item.qtdQuestoes || 0} Questões`),
+                    document.createElement('br'),
+                    document.createTextNode(`${item.tempoMinutos || 0} Minutos`)
+                );
+                const dir = document.createElement('div');
+                dir.className = 'hist-nota-dir';
+                dir.textContent = item.notaFormatada || '';
+                linha.append(esq, dir);
+
+                const btnRefazer = document.createElement('button');
+                btnRefazer.type = 'button';
+                btnRefazer.className = 'btn-hist-refazer';
+                btnRefazer.textContent = 'Refazer';
+                btnRefazer.onclick = (event) => {
+                    event.stopPropagation();
+                    refazerAPartirDoHistorico(idx);
+                };
+
+                card.append(dataEl, tituloEl, linha, btnRefazer);
+                container.appendChild(card);
+            });
         }
 
         function reabrirGabaritoDoHistorico(idx) {

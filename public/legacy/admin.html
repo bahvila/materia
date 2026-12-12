@@ -241,7 +241,7 @@
       <div class="admin-page-heading"><div><p>Benefícios</p><h2>Cupons</h2></div></div>
       <div class="admin-two-columns">
         <article class="card-admin"><h3>Novo cupom</h3><div class="admin-form-grid two">
-          <div><label>Código</label><input type="text" id="adm-cupom-codigo" maxlength="10" placeholder="Ex.: ANAC50" oninput="this.value=this.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase()"></div><div><label>Benefício</label><select id="adm-cupom-tipo" onchange="alternarCamposTipoCupomAdmin()"><option value="premium">Desbloquear Premium</option></select></div>
+          <div><label>Código</label><input type="text" id="adm-cupom-codigo" maxlength="10" placeholder="Ex.: ANAC50" oninput="this.value=this.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase()"></div><div><label>Benefício</label><select id="adm-cupom-tipo" onchange="alternarCamposTipoCupomAdmin()"><option value="premium">Desbloquear Premium</option><option value="remover_premium">Remover Premium (voltar ao Grátis)</option></select></div>
           <div><label>Limite de usuários</label><input type="number" id="adm-cupom-limite" min="1" placeholder="Ilimitado"></div><div><label>Expira após (dias)</label><input type="number" id="adm-cupom-cron1" min="1" placeholder="Sem prazo"></div>
           <div id="box-adm-cupom-cron2"><label>Dias de Premium</label><input type="number" id="adm-cupom-cron2" min="1" placeholder="Permanente"></div><div id="box-adm-cupom-porcentagem" style="display:none"><label>Desconto (%)</label><input type="number" id="adm-cupom-desconto" min="1" max="100" value="100"></div>
         </div><button class="btn-marrom" onclick="salvarCupomAdmin()">Criar cupom</button><div id="status-cupom-admin" class="status-msg"></div></article>
