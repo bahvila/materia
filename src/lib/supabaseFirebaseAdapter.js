@@ -800,6 +800,37 @@ export function installSupabaseFirebaseAdapter() {
       throwIfError(error)
     },
   }
+  window.materiaReports = {
+    async submit({ questionId, simuladoIdentifier = null, motivo = null, detalhes = null, snapshot = {} }) {
+      const { data, error } = await supabase.rpc('report_question', {
+        p_question_id: String(questionId || ''),
+        p_simulado_identifier: simuladoIdentifier || null,
+        p_motivo: motivo || null,
+        p_detalhes: detalhes || null,
+        p_snapshot: snapshot && typeof snapshot === 'object' ? snapshot : {},
+      })
+      throwIfError(error)
+      return data || { ok: true, already_reported: false }
+    },
+    async list(status = 'aberto') {
+      const { data, error } = await supabase.rpc('admin_list_reported_questions', {
+        p_status: status || 'aberto',
+      })
+      throwIfError(error)
+      return Array.isArray(data) ? data : []
+    },
+    async resolve({ questionId, questionBankId = null, simuladoId = null, questionData = null, action = 'save' }) {
+      const { data, error } = await supabase.rpc('admin_update_reported_question', {
+        p_question_id: String(questionId || ''),
+        p_question_bank_id: questionBankId || null,
+        p_simulado_id: simuladoId || null,
+        p_question_data: questionData || null,
+        p_action: action || 'save',
+      })
+      throwIfError(error)
+      return data || { ok: true }
+    },
+  }
   window.materiaContent = { simuladoColumns: SIMULADO_COLUMNS, questions: storedQuestions }
   return true
 }

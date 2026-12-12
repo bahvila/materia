@@ -2,7 +2,7 @@
         firebase.initializeApp({ provider: "supabase" });
         const db = firebase.firestore();
         const auth = firebase.auth();
-        const adminSections = ['simulados', 'pagina', 'cupons', 'tags'];
+        const adminSections = ['simulados', 'pagina', 'cupons', 'tags', 'reportadas'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
         const COR_CARD_PADRAO = '#604b42';
@@ -65,7 +65,7 @@
 
         function secaoAdminAtual() {
             try {
-                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags)/);
+                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas)/);
                 if (parentMatch) return parentMatch[1];
             } catch (_) { /* iframe isolado: usa a query local */ }
             const querySection = new URLSearchParams((window.portalCurrentRoute?.() || window.location.search).split('?').pop()).get('section');
@@ -80,6 +80,7 @@
             if (target === 'tags') carregarTagsAdmin();
             if (target === 'simulados') carregarTagsFormularioAdmin('simulado');
             if (target === 'pagina') atualizarSelectSimuladosPagina();
+            if (target === 'reportadas') carregarQuestoesReportadasAdmin();
             if (updateAddress && window.parent === window) {
                 window.history.pushState({}, '', window.portalRouteUrl(`/admin?section=${target}`));
             } else if (updateAddress) {
@@ -146,6 +147,7 @@
                 carregarCuponsNoAdmin();
                 carregarTagsAdmin();
                 carregarTagsFormularioAdmin('simulado');
+                carregarQuestoesReportadasAdmin();
             } else {
                 boxLogin.style.display = 'flex';
                 boxLogado.style.display = 'none';
@@ -1634,4 +1636,390 @@ function abrirUrlPaginaSimulado() {
     const url = document.getElementById('adm-pag-url')?.value;
     if (!url) return;
     window.open(url, '_blank', 'noopener');
+}
+
+/* =========================================================
+   QUESTÕES REPORTADAS (FILA E CORREÇÃO DIRETA NO BANCO)
+   ========================================================= */
+let questoesReportadasAdmin = [];
+let questaoReportadaSelecionadaId = null;
+let salvandoQuestaoReportada = false;
+
+function atualizarBadgeReportadas(qtd) {
+    const badge = document.getElementById('badge-admin-reportadas');
+    if (!badge) return;
+    const total = Number(qtd) || 0;
+    badge.textContent = String(total);
+    badge.hidden = total <= 0;
+}
+
+function extrairCamposQuestaoReportada(raw) {
+    const q = raw && typeof raw === 'object' ? raw : {};
+    const meta = q.metadata && typeof q.metadata === 'object' ? q.metadata : {};
+    return {
+        Enunciado: String(q.enunciado || meta.Enunciado || meta.enunciado || q.Enunciado || '').trim(),
+        Alternativa_Correta: String(meta.Alternativa_Correta || meta.Correta || meta.correta || q.Alternativa_Correta || q.Correta || q.correta || '').trim(),
+        Incorreta_1: String(meta.Incorreta_1 || meta.incorreta_1 || meta.Incorreta1 || q.Incorreta_1 || q.incorreta_1 || '').trim(),
+        Incorreta_2: String(meta.Incorreta_2 || meta.incorreta_2 || meta.Incorreta2 || q.Incorreta_2 || q.incorreta_2 || '').trim(),
+        Incorreta_3: String(meta.Incorreta_3 || meta.incorreta_3 || meta.Incorreta3 || q.Incorreta_3 || q.incorreta_3 || '').trim(),
+        Incorreta_4: String(meta.Incorreta_4 || meta.incorreta_4 || meta.Incorreta4 || q.Incorreta_4 || q.incorreta_4 || '').trim(),
+        Explicacao: String(q.comentario || meta.Explicacao || meta.Justificativa || meta.justificativa || q.Explicacao || '').trim(),
+        dificuldade: String(q.dificuldade || meta.dificuldade || '').trim(),
+        assunto: String(q.assunto || meta.assunto || '').trim(),
+        subsecao: String(q.subsecao || meta.subsecao || '').trim(),
+        secao: String(q.secao || meta.secao || '').trim(),
+        capitulo: String(q.capitulo || meta.capitulo || '').trim(),
+        modulo: String(q.modulo || meta.modulo || '').trim(),
+        bloco: String(q.bloco ?? meta.bloco ?? '').trim(),
+    };
+}
+
+function formatarDataCurtaReport(iso) {
+    if (!iso) return '';
+    try {
+        return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    } catch (_) {
+        return '';
+    }
+}
+
+async function carregarQuestoesReportadasAdmin() {
+    const listEl = document.getElementById('lista-admin-reportadas');
+    const filtroEl = document.getElementById('adm-rep-filtro-status');
+    const tituloEl = document.getElementById('adm-rep-titulo-lista');
+    const contadorEl = document.getElementById('adm-rep-contador');
+    const status = filtroEl?.value || 'aberto';
+
+    const titulosPorStatus = {
+        aberto: 'Questões em aberto',
+        resolvido: 'Questões resolvidas',
+        descartado: 'Reports descartados',
+    };
+    if (tituloEl) tituloEl.textContent = titulosPorStatus[status] || 'Questões reportadas';
+    if (listEl) listEl.textContent = 'Carregando...';
+
+    if (!window.materiaReports?.list) {
+        if (listEl) listEl.textContent = 'Serviço de reports indisponível.';
+        return;
+    }
+
+    try {
+        const lista = await window.materiaReports.list(status);
+        questoesReportadasAdmin = Array.isArray(lista) ? lista : [];
+        if (status === 'aberto') {
+            atualizarBadgeReportadas(questoesReportadasAdmin.length);
+        } else {
+            window.materiaReports.list('aberto')
+                .then(abertas => atualizarBadgeReportadas(Array.isArray(abertas) ? abertas.length : 0))
+                .catch(() => {});
+        }
+        if (contadorEl) {
+            const n = questoesReportadasAdmin.length;
+            contadorEl.textContent = `${n} ${n === 1 ? 'questão' : 'questões'}`;
+        }
+        renderizarListaQuestoesReportadas();
+        if (questaoReportadaSelecionadaId && questoesReportadasAdmin.some(item => item.question_id === questaoReportadaSelecionadaId)) {
+            selecionarQuestaoReportada(questaoReportadaSelecionadaId);
+        } else {
+            limparEditorQuestaoReportada();
+        }
+    } catch (error) {
+        console.error('Erro ao carregar questões reportadas:', error);
+        if (listEl) {
+            listEl.textContent = error?.message || 'Não foi possível carregar as questões reportadas.';
+        }
+    }
+}
+
+function renderizarListaQuestoesReportadas() {
+    const listEl = document.getElementById('lista-admin-reportadas');
+    if (!listEl) return;
+    listEl.replaceChildren();
+
+    if (!questoesReportadasAdmin.length) {
+        const vazio = document.createElement('p');
+        vazio.className = 'card-description';
+        vazio.textContent = 'Nenhuma questão encontrada neste filtro.';
+        listEl.appendChild(vazio);
+        return;
+    }
+
+    questoesReportadasAdmin.forEach((item) => {
+        const campos = extrairCamposQuestaoReportada(item.question);
+        const card = document.createElement('div');
+        card.className = 'admin-report-item' + (item.question_id === questaoReportadaSelecionadaId ? ' is-selected' : '');
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.onclick = () => selecionarQuestaoReportada(item.question_id);
+        card.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                selecionarQuestaoReportada(item.question_id);
+            }
+        };
+
+        const top = document.createElement('div');
+        top.className = 'admin-report-item-top';
+
+        const pill = document.createElement('span');
+        pill.className = 'admin-report-count-pill';
+        const total = Number(item.total_reports) || 1;
+        pill.textContent = `${total} ${total === 1 ? 'report' : 'reports'}`;
+
+        const source = document.createElement('span');
+        source.className = 'admin-report-source';
+        const origem = item.question_bank_id
+            ? `Banco: ${item.question_bank_id}`
+            : (item.simulado_titulo || item.simulado_slug || 'Origem não vinculada');
+        const dataTxt = formatarDataCurtaReport(item.ultimo_report_em);
+        source.textContent = dataTxt ? `${origem} · ${dataTxt}` : origem;
+        top.append(pill, source);
+
+        const stem = document.createElement('p');
+        stem.className = 'admin-report-stem';
+        stem.textContent = campos.Enunciado || `(Questão ${item.question_id})`;
+
+        card.append(top, stem);
+
+        if (Array.isArray(item.motivos) && item.motivos.length) {
+            const chips = document.createElement('div');
+            chips.className = 'admin-report-chips';
+            item.motivos.slice(0, 4).forEach((m) => {
+                const chip = document.createElement('span');
+                chip.className = 'admin-report-chip';
+                chip.textContent = `${m.motivo} (${m.count})`;
+                chips.appendChild(chip);
+            });
+            card.appendChild(chips);
+        }
+
+        if (Array.isArray(item.comentarios) && item.comentarios.length && item.comentarios[0]?.detalhes) {
+            const preview = document.createElement('p');
+            preview.className = 'admin-report-comment-preview';
+            preview.textContent = `“${item.comentarios[0].detalhes}”`;
+            card.appendChild(preview);
+        }
+
+        listEl.appendChild(card);
+    });
+}
+
+function limparEditorQuestaoReportada() {
+    questaoReportadaSelecionadaId = null;
+    const vazio = document.getElementById('adm-rep-editor-vazio');
+    const form = document.getElementById('adm-rep-editor-form');
+    if (vazio) vazio.hidden = false;
+    if (form) form.hidden = true;
+    definirStatus('status-reportadas', '');
+}
+
+function selecionarQuestaoReportada(questionId) {
+    const item = questoesReportadasAdmin.find(entry => entry.question_id === questionId);
+    if (!item) {
+        limparEditorQuestaoReportada();
+        return;
+    }
+    questaoReportadaSelecionadaId = questionId;
+    renderizarListaQuestoesReportadas();
+
+    const vazio = document.getElementById('adm-rep-editor-vazio');
+    const form = document.getElementById('adm-rep-editor-form');
+    if (vazio) vazio.hidden = true;
+    if (form) form.hidden = false;
+
+    const metaBox = document.getElementById('adm-rep-meta-resumo');
+    if (metaBox) {
+        metaBox.replaceChildren();
+        const total = Number(item.total_reports) || 1;
+        const linha1 = document.createElement('div');
+        const b1 = document.createElement('strong');
+        b1.textContent = `${total} ${total === 1 ? 'report registrado' : 'reports registrados'}`;
+        linha1.append(b1, document.createTextNode(item.ultimo_report_em ? ` · Último em ${formatarDataCurtaReport(item.ultimo_report_em)}` : ''));
+
+        const linha2 = document.createElement('div');
+        const origem = item.question_bank_id
+            ? `Banco de questões: ${item.question_bank_id}`
+            : (item.simulado_titulo ? `Simulado: ${item.simulado_titulo}` : 'Origem não vinculada');
+        linha2.textContent = `${origem} · ID: ${item.question_id}`;
+        metaBox.append(linha1, linha2);
+    }
+
+    const motivosBox = document.getElementById('adm-rep-motivos-box');
+    if (motivosBox) {
+        motivosBox.replaceChildren();
+        (item.motivos || []).forEach((m) => {
+            const chip = document.createElement('span');
+            chip.className = 'admin-report-chip';
+            chip.textContent = `${m.motivo}: ${m.count}`;
+            motivosBox.appendChild(chip);
+        });
+    }
+
+    const comentariosBox = document.getElementById('adm-rep-comentarios-box');
+    if (comentariosBox) {
+        comentariosBox.replaceChildren();
+        const comentarios = (item.comentarios || []).filter(c => c && c.detalhes);
+        if (comentarios.length) {
+            comentariosBox.hidden = false;
+            const titulo = document.createElement('strong');
+            titulo.textContent = 'Comentários enviados pelos estudantes';
+            const ul = document.createElement('ul');
+            comentarios.forEach((c) => {
+                const li = document.createElement('li');
+                const prefixo = c.motivo ? `[${c.motivo}] ` : '';
+                li.textContent = `${prefixo}${c.detalhes}`;
+                ul.appendChild(li);
+            });
+            comentariosBox.append(titulo, ul);
+        } else {
+            comentariosBox.hidden = true;
+        }
+    }
+
+    const ausenteEl = document.getElementById('adm-rep-alerta-ausente');
+    const camposWrap = document.getElementById('adm-rep-campos-edicao');
+    const btnSalvar = document.getElementById('btn-adm-rep-salvar');
+    const btnExcluir = document.getElementById('btn-adm-rep-excluir');
+    const missing = item.question_missing === true;
+    if (ausenteEl) ausenteEl.hidden = !missing;
+    if (camposWrap) camposWrap.hidden = missing;
+    if (btnSalvar) btnSalvar.disabled = missing;
+    if (btnExcluir) btnExcluir.disabled = missing;
+
+    const campos = extrairCamposQuestaoReportada(item.question);
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val ?? '';
+    };
+    setVal('adm-rep-enunciado', campos.Enunciado);
+    setVal('adm-rep-correta', campos.Alternativa_Correta);
+    setVal('adm-rep-inc-1', campos.Incorreta_1);
+    setVal('adm-rep-inc-2', campos.Incorreta_2);
+    setVal('adm-rep-inc-3', campos.Incorreta_3);
+    setVal('adm-rep-inc-4', campos.Incorreta_4);
+    setVal('adm-rep-explicacao', campos.Explicacao);
+    setVal('adm-rep-dificuldade', campos.dificuldade);
+    setVal('adm-rep-assunto', campos.assunto);
+    setVal('adm-rep-subsecao', campos.subsecao);
+    setVal('adm-rep-secao', campos.secao);
+    setVal('adm-rep-capitulo', campos.capitulo);
+    setVal('adm-rep-modulo', campos.modulo);
+    setVal('adm-rep-bloco', campos.bloco);
+    definirStatus('status-reportadas', '');
+}
+
+async function salvarCorrecaoQuestaoReportada() {
+    if (salvandoQuestaoReportada || !questaoReportadaSelecionadaId) return;
+    const item = questoesReportadasAdmin.find(entry => entry.question_id === questaoReportadaSelecionadaId);
+    if (!item) return;
+
+    const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+    const questionData = {
+        Enunciado: getVal('adm-rep-enunciado'),
+        Alternativa_Correta: getVal('adm-rep-correta'),
+        Incorreta_1: getVal('adm-rep-inc-1'),
+        Incorreta_2: getVal('adm-rep-inc-2'),
+        Incorreta_3: getVal('adm-rep-inc-3'),
+        Incorreta_4: getVal('adm-rep-inc-4'),
+        Explicacao: getVal('adm-rep-explicacao'),
+        dificuldade: getVal('adm-rep-dificuldade'),
+        assunto: getVal('adm-rep-assunto'),
+        subsecao: getVal('adm-rep-subsecao'),
+        secao: getVal('adm-rep-secao'),
+        capitulo: getVal('adm-rep-capitulo'),
+        modulo: getVal('adm-rep-modulo'),
+        bloco: getVal('adm-rep-bloco'),
+    };
+    if (!questionData.Enunciado || !questionData.Alternativa_Correta) {
+        mostrarToast('warning', 'Preencha pelo menos o Enunciado e a Alternativa correta.', { title: 'Campos obrigatórios' });
+        return;
+    }
+
+    salvandoQuestaoReportada = true;
+    definirStatus('status-reportadas', 'Salvando correção no banco de dados...');
+    try {
+        await window.materiaReports.resolve({
+            questionId: item.question_id,
+            questionBankId: item.question_bank_id || null,
+            simuladoId: item.simulado_id || null,
+            questionData,
+            action: 'save',
+        });
+        definirStatus('status-reportadas', 'Questão corrigida no banco e report marcado como resolvido.');
+        mostrarToast('success', 'A questão foi atualizada diretamente no banco de dados e o report foi resolvido.', { title: 'Questão corrigida' });
+        questaoReportadaSelecionadaId = null;
+        await carregarQuestoesReportadasAdmin();
+        await carregarBancosAdmin();
+        await carregarListasAdmin();
+        sincronizarPortal('simulados');
+    } catch (error) {
+        console.error('Erro ao salvar correção da questão:', error);
+        definirStatus('status-reportadas', error?.message || 'Erro ao salvar correção.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível salvar a correção.', { title: 'Erro ao salvar' });
+    } finally {
+        salvandoQuestaoReportada = false;
+    }
+}
+
+async function descartarQuestaoReportada() {
+    if (salvandoQuestaoReportada || !questaoReportadaSelecionadaId) return;
+    const item = questoesReportadasAdmin.find(entry => entry.question_id === questaoReportadaSelecionadaId);
+    if (!item) return;
+
+    salvandoQuestaoReportada = true;
+    definirStatus('status-reportadas', 'Descartando report...');
+    try {
+        await window.materiaReports.resolve({
+            questionId: item.question_id,
+            questionBankId: item.question_bank_id || null,
+            simuladoId: item.simulado_id || null,
+            action: 'dismiss',
+        });
+        mostrarToast('info', 'Report descartado sem alterar a questão no banco.', { title: 'Report descartado' });
+        questaoReportadaSelecionadaId = null;
+        await carregarQuestoesReportadasAdmin();
+    } catch (error) {
+        console.error('Erro ao descartar report:', error);
+        definirStatus('status-reportadas', error?.message || 'Erro ao descartar report.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível descartar o report.', { title: 'Erro' });
+    } finally {
+        salvandoQuestaoReportada = false;
+    }
+}
+
+async function excluirQuestaoReportada() {
+    if (salvandoQuestaoReportada || !questaoReportadaSelecionadaId) return;
+    const item = questoesReportadasAdmin.find(entry => entry.question_id === questaoReportadaSelecionadaId);
+    if (!item) return;
+
+    const confirmado = await confirmarAcao({
+        title: 'Excluir questão do banco?',
+        message: 'Esta ação removerá permanentemente a questão do banco de questões e atualizará os simulados vinculados.',
+        confirmLabel: 'Excluir questão',
+        tone: 'danger',
+    });
+    if (!confirmado) return;
+
+    salvandoQuestaoReportada = true;
+    definirStatus('status-reportadas', 'Removendo questão do banco...');
+    try {
+        await window.materiaReports.resolve({
+            questionId: item.question_id,
+            questionBankId: item.question_bank_id || null,
+            simuladoId: item.simulado_id || null,
+            action: 'delete',
+        });
+        mostrarToast('success', 'A questão foi removida do banco de dados e o report foi encerrado.', { title: 'Questão excluída' });
+        questaoReportadaSelecionadaId = null;
+        await carregarQuestoesReportadasAdmin();
+        await carregarBancosAdmin();
+        await carregarListasAdmin();
+        sincronizarPortal('simulados');
+    } catch (error) {
+        console.error('Erro ao excluir questão reportada:', error);
+        definirStatus('status-reportadas', error?.message || 'Erro ao excluir questão.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível excluir a questão.', { title: 'Erro ao excluir' });
+    } finally {
+        salvandoQuestaoReportada = false;
+    }
 }

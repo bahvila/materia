@@ -1038,6 +1038,146 @@ let aguardandoEscolherApostilaParaCupom = false;
         let simuladoEmAndamento = null;
         let syncProgressoTimer = null;
         let finalizandoSimulado = false;
+        let questaoRevisaoAtualIndex = 0;
+        let contextoReportQuestao = null;
+        let enviandoReportQuestao = false;
+
+        function construirSnapshotQuestaoReport(q) {
+            if (!q || typeof q !== 'object') return {};
+            return {
+                id: q.id || '',
+                Enunciado: q.Enunciado || q.enunciado || '',
+                Alternativa_Correta: q.Alternativa_Correta || q.Correta || q.correta || '',
+                Incorreta_1: q.Incorreta_1 || q.incorreta_1 || q.Incorreta1 || '',
+                Incorreta_2: q.Incorreta_2 || q.incorreta_2 || q.Incorreta2 || '',
+                Incorreta_3: q.Incorreta_3 || q.incorreta_3 || q.Incorreta3 || '',
+                Incorreta_4: q.Incorreta_4 || q.incorreta_4 || q.Incorreta4 || '',
+                Explicacao: q.Explicacao || q.comentario || q.Justificativa || q.justificativa || '',
+                dificuldade: q.dificuldade || '',
+                assunto: q.assunto || '',
+                subsecao: q.subsecao || '',
+                secao: q.secao || '',
+                capitulo: q.capitulo || '',
+                modulo: q.modulo || '',
+                bloco: q.bloco ?? '',
+            };
+        }
+
+        function abrirModalReportarQuestao(origem = 'prova') {
+            exigirLoginPrimeiro(() => {
+                let questao = null;
+                if (origem === 'revisao') {
+                    questao = respostasUsuario[questaoRevisaoAtualIndex]?.questaoOriginal
+                        || listaQuestoes[questaoRevisaoAtualIndex]
+                        || null;
+                } else {
+                    questao = listaQuestoes[questaoAtualIndex]
+                        || respostasUsuario[questaoAtualIndex]?.questaoOriginal
+                        || null;
+                }
+                if (!questao) {
+                    mostrarToast('warning', 'Nenhuma questão selecionada para reportar.', { title: 'Reportar questão' });
+                    return;
+                }
+                const questionId = String(questao.id || '').trim();
+                if (!questionId) {
+                    mostrarToast('error', 'Não foi possível identificar esta questão para envio do report.', { title: 'Erro ao reportar' });
+                    return;
+                }
+                contextoReportQuestao = {
+                    questionId,
+                    simuladoIdentifier: simuladoAtivoMetadata?.uuid || simuladoAtivoId || null,
+                    snapshot: construirSnapshotQuestaoReport(questao),
+                };
+                const selectMotivo = document.getElementById('select-motivo-report');
+                const textarea = document.getElementById('textarea-detalhes-report');
+                const btnConfirmar = document.getElementById('btn-confirmar-report');
+                if (selectMotivo) selectMotivo.value = '';
+                if (textarea) {
+                    textarea.value = '';
+                    textarea.placeholder = 'Detalhes adicionais (opcional)...';
+                }
+                if (btnConfirmar) {
+                    btnConfirmar.disabled = false;
+                    btnConfirmar.textContent = 'CONFIRMAR';
+                }
+                abrirModal('modal-reportar-questao');
+            });
+        }
+
+        function aoAlterarMotivoReport() {
+            const selectMotivo = document.getElementById('select-motivo-report');
+            const textarea = document.getElementById('textarea-detalhes-report');
+            if (!selectMotivo || !textarea) return;
+            if (selectMotivo.value === 'Outro') {
+                textarea.placeholder = 'Escreva o motivo do report (opcional)...';
+                textarea.focus();
+            } else {
+                textarea.placeholder = 'Detalhes adicionais (opcional)...';
+            }
+        }
+
+        function fecharModalReportarQuestao() {
+            if (enviandoReportQuestao) return;
+            contextoReportQuestao = null;
+            fecharModal('modal-reportar-questao');
+        }
+
+        async function confirmarReportarQuestao() {
+            if (enviandoReportQuestao || !contextoReportQuestao) return;
+            if (!window.materiaReports?.submit) {
+                mostrarToast('error', 'Serviço de report indisponível no momento.', { title: 'Erro ao reportar' });
+                return;
+            }
+            const selectMotivo = document.getElementById('select-motivo-report');
+            const textarea = document.getElementById('textarea-detalhes-report');
+            const btnConfirmar = document.getElementById('btn-confirmar-report');
+            const motivo = selectMotivo?.value.trim() || null;
+            const detalhes = textarea?.value.trim() || null;
+
+            enviandoReportQuestao = true;
+            if (btnConfirmar) {
+                btnConfirmar.disabled = true;
+                btnConfirmar.textContent = 'ENVIANDO...';
+            }
+            try {
+                const res = await window.materiaReports.submit({
+                    questionId: contextoReportQuestao.questionId,
+                    simuladoIdentifier: contextoReportQuestao.simuladoIdentifier,
+                    motivo,
+                    detalhes,
+                    snapshot: contextoReportQuestao.snapshot,
+                });
+                contextoReportQuestao = null;
+                fecharModal('modal-reportar-questao');
+                if (res?.already_reported) {
+                    mostrarToast(
+                        'success',
+                        'Você já reportou esta questão e ela segue em análise. Obrigado por contribuir com a melhoria da plataforma!',
+                        { title: 'Report registrado' }
+                    );
+                } else {
+                    mostrarToast(
+                        'success',
+                        'Obrigado por contribuir com a melhoria da plataforma! Nossa equipe analisará esta questão.',
+                        { title: 'Questão reportada' }
+                    );
+                }
+            } catch (error) {
+                console.error('Erro ao reportar questão:', error);
+                mostrarToast(
+                    'error',
+                    error?.message || 'Não foi possível enviar o report agora. Tente novamente.',
+                    { title: 'Erro ao reportar' }
+                );
+            } finally {
+                enviandoReportQuestao = false;
+                if (btnConfirmar) {
+                    btnConfirmar.disabled = false;
+                    btnConfirmar.textContent = 'CONFIRMAR';
+                }
+            }
+        }
 
         function chaveStorageSimuladoAtivo(uid = usuarioAtual?.uid) {
             return uid ? `materia.simulado-ativo.${uid}` : null;
@@ -2721,6 +2861,7 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function inspecionarQuestaoNoResultado(index) {
+            questaoRevisaoAtualIndex = index;
             const r = respostasUsuario[index];
             const q = r.questaoOriginal;
             let letraCorreta = "A";

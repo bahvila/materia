@@ -435,6 +435,10 @@
 
                     <button id="btn-avancar-questao" class="btn-nav-lateral-fixo next" onclick="avancarOuFinalizarSimulado()">Próximo<br><span>▶</span></button>
                 </div>
+
+                <div class="rodape-reportar-prova">
+                    <button type="button" id="btn-reportar-prova" class="btn-reportar-questao" onclick="abrirModalReportarQuestao('prova')">REPORTAR</button>
+                </div>
             </div>
             
             <!-- VISTA 2: TELA DE HISTÓRICO SEPARADA -->
@@ -468,6 +472,9 @@
                             <div id="revisao-letra-correta" style="font-weight:800; font-size:18px; text-align:center; margin-bottom:15px;">Alternativa correta: A</div>
                             <div id="revisao-texto-justificativa" class="caixa-justificativa-marrom"></div>
                             <button class="btn-marrom" style="width: 100%; margin-top: 20px; justify-content: center; padding: 14px; font-size: 18px;" onclick="refazerMesmoSimulado()">Refazer Simulado</button>
+                            <div class="rodape-reportar-revisao">
+                                <button type="button" id="btn-reportar-revisao" class="btn-reportar-questao" onclick="abrirModalReportarQuestao('revisao')">REPORTAR</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -634,6 +641,31 @@
             <div class="botoes-alerta">
                 <button class="btn-texto-vermelho" onclick="fecharModal('modal-confirm-add')">NÃO</button>
                 <button class="btn-fundo-verde" onclick="confirmarAddSimulado()">SIM</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMAÇÃO DE REPORT DE QUESTÃO -->
+    <div id="modal-reportar-questao" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-reportar">
+        <div class="modal-alerta-branca modal-reportar-questao">
+            <h3 id="titulo-modal-reportar">Tem certeza que deseja reportar essa questão para análise?</h3>
+            <div class="report-form-campos">
+                <label class="report-field-label" for="select-motivo-report">Motivo (opcional)</label>
+                <select id="select-motivo-report" class="report-select" onchange="aoAlterarMotivoReport()">
+                    <option value="">Selecionar motivo (opcional)</option>
+                    <option value="Gabarito incorreto">Gabarito incorreto</option>
+                    <option value="Questão desatualizada">Questão desatualizada</option>
+                    <option value="Múltiplas respostas / Sem resposta">Múltiplas respostas / Sem resposta</option>
+                    <option value="Enunciado confuso ou incompleto">Enunciado confuso ou incompleto</option>
+                    <option value="Erro de digitação / Formatação">Erro de digitação / Formatação</option>
+                    <option value="Assunto ou matéria errada">Assunto ou matéria errada</option>
+                    <option value="Outro">Outro</option>
+                </select>
+                <textarea id="textarea-detalhes-report" class="report-textarea" rows="2" maxlength="400" placeholder="Detalhes adicionais (opcional)..."></textarea>
+            </div>
+            <div class="botoes-alerta">
+                <button type="button" class="btn-texto-vermelho" onclick="fecharModalReportarQuestao()">NÃO</button>
+                <button type="button" id="btn-confirmar-report" class="btn-texto-verde" onclick="confirmarReportarQuestao()">CONFIRMAR</button>
             </div>
         </div>
     </div>

@@ -17,6 +17,7 @@
     <button class="admin-nav-button" data-admin-section="pagina" onclick="navegarAdmin('pagina')">Página do simulado</button>
     <button class="admin-nav-button" data-admin-section="cupons" onclick="navegarAdmin('cupons')">Cupons</button>
     <button class="admin-nav-button" data-admin-section="tags" onclick="navegarAdmin('tags')">Tags</button>
+    <button class="admin-nav-button" data-admin-section="reportadas" onclick="navegarAdmin('reportadas')">Questões reportadas <span id="badge-admin-reportadas" class="admin-nav-badge" hidden>0</span></button>
   </nav>
 
   <main>
@@ -267,6 +268,92 @@
           <p class="card-description">Marque as tags que deseja exibir nos filtros do catálogo.</p>
           <div id="adm-tags-opcoes" class="admin-tag-options"></div>
           <button id="adm-tags-vincular" class="btn-marrom" onclick="salvarTagsConteudoAdmin()" disabled>Salvar tags do simulado</button>
+        </article>
+      </div>
+    </section>
+    <section id="admin-page-reportadas" class="admin-page">
+      <div class="admin-page-heading">
+        <div>
+          <p>Qualidade do banco</p>
+          <h2>Questões reportadas</h2>
+          <span>Acompanhe as questões sinalizadas pelos estudantes, corrija diretamente no banco de dados ou descarte falsos alertas.</span>
+        </div>
+        <div class="admin-reports-toolbar">
+          <select id="adm-rep-filtro-status" aria-label="Filtrar status dos reports" onchange="carregarQuestoesReportadasAdmin()">
+            <option value="aberto" selected>Em aberto</option>
+            <option value="resolvido">Resolvidas</option>
+            <option value="descartado">Descartadas</option>
+          </select>
+          <button type="button" class="admin-secondary-button" onclick="carregarQuestoesReportadasAdmin()">Atualizar</button>
+        </div>
+      </div>
+
+      <div class="admin-two-columns admin-reports-layout">
+        <article class="card-admin">
+          <div class="card-heading-row">
+            <div><p>Fila de análise</p><h3 id="adm-rep-titulo-lista">Questões em aberto</h3></div>
+            <span id="adm-rep-contador" class="admin-reports-counter">0 questões</span>
+          </div>
+          <div id="lista-admin-reportadas" class="admin-record-list admin-reports-list">Carregando...</div>
+        </article>
+
+        <article class="card-admin admin-list-card">
+          <div class="card-heading-row">
+            <div><p>Correção direta</p><h3>Editar questão no banco</h3></div>
+          </div>
+          <div id="adm-rep-editor-vazio" class="admin-reports-empty-editor">
+            Selecione uma questão reportada ao lado para visualizar os motivos enviados pelos estudantes e corrigi-la diretamente no banco de dados.
+          </div>
+
+          <div id="adm-rep-editor-form" hidden>
+            <div id="adm-rep-meta-resumo" class="admin-report-meta-box"></div>
+            <div id="adm-rep-motivos-box" class="admin-report-reasons-box"></div>
+            <div id="adm-rep-comentarios-box" class="admin-report-comments-box" hidden></div>
+
+            <div id="adm-rep-alerta-ausente" class="admin-report-missing-alert" hidden>
+              Esta questão não foi encontrada no banco atual (pode já ter sido removida ou reimportada com outro ID). Você ainda pode descartar os reports pendentes.
+            </div>
+
+            <div id="adm-rep-campos-edicao">
+              <label for="adm-rep-enunciado">Enunciado</label>
+              <textarea id="adm-rep-enunciado" rows="4"></textarea>
+
+              <label for="adm-rep-correta">Alternativa correta</label>
+              <textarea id="adm-rep-correta" rows="2"></textarea>
+
+              <div class="admin-form-grid two">
+                <div><label for="adm-rep-inc-1">Incorreta 1</label><textarea id="adm-rep-inc-1" rows="2"></textarea></div>
+                <div><label for="adm-rep-inc-2">Incorreta 2</label><textarea id="adm-rep-inc-2" rows="2"></textarea></div>
+                <div><label for="adm-rep-inc-3">Incorreta 3</label><textarea id="adm-rep-inc-3" rows="2"></textarea></div>
+                <div><label for="adm-rep-inc-4">Incorreta 4</label><textarea id="adm-rep-inc-4" rows="2"></textarea></div>
+              </div>
+
+              <label for="adm-rep-explicacao">Explicação / Gabarito comentado</label>
+              <textarea id="adm-rep-explicacao" rows="3"></textarea>
+
+              <details class="admin-filters">
+                <summary>Metadados da questão (opcional)</summary>
+                <div class="admin-form-grid two">
+                  <div><label for="adm-rep-dificuldade">Dificuldade</label><input type="text" id="adm-rep-dificuldade"></div>
+                  <div><label for="adm-rep-assunto">Assunto</label><input type="text" id="adm-rep-assunto"></div>
+                  <div><label for="adm-rep-subsecao">Subseção</label><input type="text" id="adm-rep-subsecao"></div>
+                  <div><label for="adm-rep-secao">Seção</label><input type="text" id="adm-rep-secao"></div>
+                  <div><label for="adm-rep-capitulo">Capítulo</label><input type="text" id="adm-rep-capitulo"></div>
+                  <div><label for="adm-rep-modulo">Módulo</label><input type="text" id="adm-rep-modulo"></div>
+                  <div><label for="adm-rep-bloco">Bloco</label><input type="text" id="adm-rep-bloco"></div>
+                </div>
+              </details>
+            </div>
+
+            <div class="admin-report-actions">
+              <button type="button" id="btn-adm-rep-salvar" class="btn-marrom" onclick="salvarCorrecaoQuestaoReportada()">Salvar correção e resolver</button>
+              <div class="admin-report-secondary-actions">
+                <button type="button" id="btn-adm-rep-descartar" class="admin-secondary-button" onclick="descartarQuestaoReportada()">Descartar report (está correta)</button>
+                <button type="button" id="btn-adm-rep-excluir" class="admin-danger-button" onclick="excluirQuestaoReportada()">Excluir questão do banco</button>
+              </div>
+            </div>
+            <div id="status-reportadas" class="status-msg" role="status"></div>
+          </div>
         </article>
       </div>
     </section>

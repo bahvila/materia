@@ -793,6 +793,84 @@
         .btn-nav-lateral-fixo.next { right: 0px; }
         .btn-nav-lateral-fixo span { font-size: 26px; margin-top: 4px; }
 
+        .rodape-reportar-prova {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 28px;
+            padding: 0 6px;
+        }
+        .rodape-reportar-revisao {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
+        .btn-reportar-questao {
+            background: transparent;
+            border: 0;
+            padding: 6px 8px;
+            color: #8b1e1e;
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+            transition: color 0.15s, opacity 0.15s;
+        }
+        .btn-reportar-questao:hover { color: #631111; opacity: 0.9; }
+        .btn-reportar-questao:focus-visible { outline: 2px solid #8b1e1e; outline-offset: 2px; border-radius: 4px; }
+
+        .modal-alerta-branca.modal-reportar-questao {
+            max-width: 480px;
+            padding: 32px 32px 26px;
+            border: 1.5px solid #2c1f1a;
+            border-radius: 20px;
+        }
+        .modal-alerta-branca.modal-reportar-questao h3 {
+            font-size: 21px;
+            margin: 0 0 18px 0;
+        }
+        .report-form-campos {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: left;
+            margin-bottom: 22px;
+        }
+        .report-field-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #5a4942;
+            margin: 0;
+        }
+        .report-select,
+        .report-textarea {
+            width: 100%;
+            border: 1.5px solid #d4cac4;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-family: inherit;
+            font-size: 13.5px;
+            color: #221916;
+            background: #faf8f6;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .report-select:focus,
+        .report-textarea:focus {
+            border-color: var(--marrom-header);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(70, 53, 46, 0.1);
+        }
+        .report-textarea { resize: vertical; min-height: 62px; }
+        .modal-reportar-questao .botoes-alerta { gap: 28px; }
+        .modal-reportar-questao .btn-texto-verde:disabled { opacity: 0.55; cursor: not-allowed; }
+        @media (max-width: 700px) {
+            .rodape-reportar-prova { margin-top: 18px; }
+            .modal-alerta-branca.modal-reportar-questao { padding: 24px 20px 20px; }
+            .modal-alerta-branca.modal-reportar-questao h3 { font-size: 18px; }
+        }
+
         /* =========================================================
            7. MODAIS E TELA DE RESULTADO
            ========================================================= */

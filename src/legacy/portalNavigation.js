@@ -60,7 +60,7 @@ export function navigatePortal(section, { container = document, historyMode = 'p
 
   if (target === 'administrador') {
     const frame = container.querySelector('#admin-legacy-frame')
-    const adminSection = currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags)/)?.[1] || 'simulados'
+    const adminSection = currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas)/)?.[1] || 'simulados'
     const frameSource = routeUrl(`/admin?section=${adminSection}`)
     if (frame && !frame.src) frame.src = frameSource
     else if (frame?.contentWindow?.navegarAdmin) frame.contentWindow.navegarAdmin(adminSection, false)
@@ -95,7 +95,7 @@ export function navigatePortal(section, { container = document, historyMode = 'p
   window.restaurarSeoPadrao?.()
   document.title = portalTitles[target]
   const destinationPath = target === 'administrador'
-    ? `/administrador/${currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags)/)?.[1] || 'simulados'}`
+    ? `/administrador/${currentRoute().match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas)/)?.[1] || 'simulados'}`
     : portalRoutes[target]
   const readerRoute = currentRoute()
   const path = historyMode === 'none' && target === 'apostila' && readerRoute.includes('#leitor/') ? readerRoute : destinationPath
