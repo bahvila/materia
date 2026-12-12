@@ -269,30 +269,53 @@ async function profileSnapshot(userId) {
 
 async function saveProfile(userId, values, merge = true) {
   const client = requireSupabase()
-  const current = merge ? await profileSnapshot(userId) : null
+  let existingProfile = null
+  if (merge) {
+    const { data, error } = await client
+      .from('profiles')
+      .select('id,nome,email,metadata')
+      .eq('id', userId)
+      .maybeSingle()
+    throwIfError(error)
+    existingProfile = data || null
+  }
+  const currentMeta = existingProfile?.metadata && typeof existingProfile.metadata === 'object'
+    ? existingProfile.metadata
+    : {}
   const metadata = {
-    simuladosAdicionados: values.simuladosAdicionados ?? current?.simuladosAdicionados ?? [],
-    cupons: values.cupons ?? current?.cupons ?? [],
-    historico: values.historico ?? current?.historico ?? [],
-    cotaSimulados: values.cotaSimulados !== undefined ? values.cotaSimulados : (current?.cotaSimulados ?? null),
+    simuladosAdicionados: values.simuladosAdicionados ?? currentMeta.simuladosAdicionados ?? [],
+    historico: values.historico ?? currentMeta.historico ?? [],
+    cotaSimulados: values.cotaSimulados !== undefined ? values.cotaSimulados : (currentMeta.cotaSimulados ?? null),
   }
-  const row = {
-    id: userId,
-    nome: values.nome ?? current?.nome ?? null,
-    email: values.email ?? current?.email ?? null,
-    metadata,
-    updated_at: new Date().toISOString(),
+  const nowIso = new Date().toISOString()
+  if (existingProfile) {
+    const patch = {
+      metadata,
+      updated_at: nowIso,
+    }
+    if (values.nome !== undefined) patch.nome = values.nome
+    if (values.email !== undefined) patch.email = values.email
+    const { error } = await client.from('profiles').update(patch).eq('id', userId)
+    throwIfError(error)
+  } else {
+    const row = {
+      id: userId,
+      nome: values.nome ?? null,
+      email: values.email ?? null,
+      metadata,
+      updated_at: nowIso,
+    }
+    const { error } = await client.from('profiles').upsert(row, { onConflict: 'id' })
+    throwIfError(error)
   }
-  const { error } = await client.from('profiles').upsert(row, { onConflict: 'id' })
-  throwIfError(error)
 
   if (values.progressoPaginas) {
     const rows = Object.entries(values.progressoPaginas)
       .filter(([apostilaId]) => UUID_PATTERN.test(apostilaId))
-      .map(([apostilaId, pagina]) => ({ user_id: userId, apostila_id: apostilaId, pagina_atual: pagina, last_read_at: new Date().toISOString() }))
+      .map(([apostilaId, pagina]) => ({ user_id: userId, apostila_id: apostilaId, pagina_atual: pagina, last_read_at: nowIso }))
     if (rows.length) throwIfError((await client.from('reading_progress').upsert(rows, { onConflict: 'user_id,apostila_id' })).error)
   }
-  return row
+  return { id: userId, metadata }
 }
 
 async function findSimulado(identifier, withQuestions = false) {
@@ -632,13 +655,21 @@ function createAuthAdapter() {
       throwIfError(error)
     },
     onAuthStateChanged(callback) {
+      let lastNotifiedUid = undefined
+      const notify = (user, force = false) => {
+        const mapped = mapAuthUser(user)
+        const nextUid = mapped?.uid || null
+        adapter.currentUser = mapped
+        if (!force && nextUid === lastNotifiedUid) return
+        lastNotifiedUid = nextUid
+        callback(mapped)
+      }
       client.auth.getUser().then(({ data }) => {
-        adapter.currentUser = mapAuthUser(data.user)
-        callback(adapter.currentUser)
+        notify(data.user)
       })
-      const { data } = client.auth.onAuthStateChange((_event, session) => {
-        adapter.currentUser = mapAuthUser(session?.user)
-        callback(adapter.currentUser)
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'TOKEN_REFRESHED' && (session?.user?.id || null) === lastNotifiedUid) return
+        notify(session?.user, event === 'SIGNED_OUT')
       })
       return () => data.subscription.unsubscribe()
     },

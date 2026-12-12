@@ -2449,8 +2449,11 @@ let aguardandoEscolherApostilaParaCupom = false;
                     await carregarSimuladosDoFirebase();
                 }
 
-                const listaAtual = perfilFirestore.simuladosAdicionados || [];
-                const conjunto = obterConjuntoSimuladosMesmaTag(sim, listaAtual);
+                const simAtual = listaSimuladosDisponiveis.find(
+                    item => item.id === sim.id || (sim.uuid && item.uuid === sim.uuid)
+                ) || sim;
+                const listaAntes = perfilFirestore.simuladosAdicionados || [];
+                const conjunto = obterConjuntoSimuladosMesmaTag(simAtual, listaAntes);
                 let adicionarTodosDoConjunto = false;
 
                 if (conjunto && conjunto.faltantes.length > 0) {
@@ -2464,11 +2467,12 @@ let aguardandoEscolherApostilaParaCupom = false;
                     });
                 }
 
+                const listaAtual = perfilFirestore.simuladosAdicionados || [];
                 const paraAdicionar = adicionarTodosDoConjunto && conjunto
-                    ? [sim, ...conjunto.faltantes].sort((a, b) =>
+                    ? [simAtual, ...conjunto.faltantes].sort((a, b) =>
                         String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true })
                     )
-                    : [sim];
+                    : [simAtual];
 
                 const idsExistentes = new Set(listaAtual.map(s => s.id));
                 const novasEntradas = paraAdicionar
@@ -2480,6 +2484,11 @@ let aguardandoEscolherApostilaParaCupom = false;
                         const simuladosAdicionados = [...listaAtual, ...novasEntradas];
                         await db.collection('usuarios').doc(usuarioAtual.uid).set({ simuladosAdicionados }, { merge: true });
                         perfilFirestore.simuladosAdicionados = simuladosAdicionados;
+                        if (adicionarTodosDoConjunto) {
+                            filtroSimuladoSalvoAtivo = '';
+                            const buscaSalvos = document.getElementById('input-busca-simulados-salvos');
+                            if (buscaSalvos) buscaSalvos.value = '';
+                        }
                         renderizarSimuladosSalvosNoLobby();
                         if (adicionarTodosDoConjunto && conjunto) {
                             mostrarToast(
@@ -2490,9 +2499,14 @@ let aguardandoEscolherApostilaParaCupom = false;
                         }
                     } catch (error) {
                         console.error('Erro ao adicionar simulado automaticamente:', error);
+                        mostrarToast(
+                            'error',
+                            error?.message || 'Não foi possível salvar os simulados em Meus simulados. Tente novamente.',
+                            { title: 'Erro ao salvar simulados' }
+                        );
                     }
                 }
-                fluxoClicarSimuladoParaConfigurar(sim.nome, sim.id);
+                fluxoClicarSimuladoParaConfigurar(simAtual.nome, simAtual.id);
             });
         }
 
@@ -3003,7 +3017,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 const abaSimuladosAtiva = document.getElementById('simulados')?.classList.contains('active');
                 const viewProvaAtiva = document.getElementById('sim-view-prova')?.classList.contains('active');
                 if (!abaSimuladosAtiva || !viewProvaAtiva || !listaQuestoes.length) return;
-                if (document.querySelector('.modal-overlay.active, .materia-confirm-backdrop, [role="alertdialog"]')) return;
+                if (document.querySelector('.modal-overlay.active, .materia-confirm-backdrop, [role="alertdialog"]:not([hidden])')) return;
                 const alvo = event.target;
                 if (alvo && (alvo.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName))) return;
 
