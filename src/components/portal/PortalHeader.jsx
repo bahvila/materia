@@ -98,7 +98,19 @@ export function PortalHeader() {
             <LegacyButton id="tab-btn-meus" className="tab-cupom-btn" onLegacyClick="alternarAbaCupom" legacyArgs={['meus']}>meus cupons</LegacyButton>
           </div>
           <div id="conteudo-cupom-inserir" className="caixa-interna-cupom">
-            <input type="text" id="input-codigo-cupom" className="input-digitar-cupom" placeholder="Digitar" />
+            <input
+              type="text"
+              id="input-codigo-cupom"
+              className="input-digitar-cupom"
+              placeholder="Digitar"
+              enterKeyHint="done"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  callLegacy('confirmarCodigoCupom')
+                }
+              }}
+            />
             <LegacyButton className="btn-amarelo-cupom" onLegacyClick="confirmarCodigoCupom">confirmar</LegacyButton>
           </div>
           <div id="conteudo-cupom-meus" className="caixa-interna-cupom" style={{ display: 'none', justifyContent: 'flex-start' }}>
