@@ -21,6 +21,18 @@ function Toast({ toast, onClose }) {
       <div className="materia-toast__content">
         <strong>{toast.title}</strong>
         <p>{toast.message}</p>
+        {toast.action && (
+          <button
+            type="button"
+            className="materia-toast__action"
+            onClick={() => {
+              toast.action.onClick()
+              onClose(toast.id)
+            }}
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
       <button className="materia-toast__close" type="button" onClick={() => onClose(toast.id)} aria-label="Fechar aviso">×</button>
       {toast.duration > 0 && <span className="materia-toast__timer" style={{ animationDuration: `${toast.duration}ms` }} />}

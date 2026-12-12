@@ -733,6 +733,73 @@ export function installSupabaseFirebaseAdapter() {
       return pdfUrl(data)
     },
   }
+  window.materiaAttempts = {
+    async loadActive(userId) {
+      if (!userId) return null
+      const { data, error } = await supabase
+        .from('attempts')
+        .select('id,simulado_id,modo,status,total_questoes,duracao_segundos,configuracao,respostas,started_at')
+        .eq('user_id', userId)
+        .eq('status', 'em_andamento')
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      throwIfError(error)
+      return data || null
+    },
+    async start({ userId, simuladoUuid, modo, totalQuestoes, duracaoSegundos, configuracao, respostas }) {
+      if (!userId || !simuladoUuid) return null
+      const nowIso = new Date().toISOString()
+      await supabase
+        .from('attempts')
+        .update({ status: 'abandonado', finished_at: nowIso })
+        .eq('user_id', userId)
+        .eq('status', 'em_andamento')
+      const { data, error } = await supabase
+        .from('attempts')
+        .insert({
+          user_id: userId,
+          simulado_id: simuladoUuid,
+          modo: modo || 'banca',
+          status: 'em_andamento',
+          total_questoes: Number(totalQuestoes) || 0,
+          duracao_segundos: Number(duracaoSegundos) || 0,
+          configuracao: configuracao || {},
+          respostas: Array.isArray(respostas) ? respostas : [],
+          started_at: nowIso,
+        })
+        .select('id,started_at')
+        .single()
+      throwIfError(error)
+      return data || null
+    },
+    async updateProgress(attemptId, { configuracao, respostas }) {
+      if (!attemptId) return
+      const payload = {}
+      if (configuracao !== undefined) payload.configuracao = configuracao
+      if (respostas !== undefined) payload.respostas = respostas
+      const { error } = await supabase
+        .from('attempts')
+        .update(payload)
+        .eq('id', attemptId)
+        .eq('status', 'em_andamento')
+      throwIfError(error)
+    },
+    async finish(attemptId, { status = 'finalizado', totalAcertos = 0, nota = null, respostas = [] } = {}) {
+      if (!attemptId) return
+      const { error } = await supabase
+        .from('attempts')
+        .update({
+          status,
+          total_acertos: Number(totalAcertos) || 0,
+          nota: typeof nota === 'number' && Number.isFinite(nota) ? nota : null,
+          respostas: Array.isArray(respostas) ? respostas : [],
+          finished_at: new Date().toISOString(),
+        })
+        .eq('id', attemptId)
+      throwIfError(error)
+    },
+  }
   window.materiaContent = { simuladoColumns: SIMULADO_COLUMNS, questions: storedQuestions }
   return true
 }

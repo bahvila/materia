@@ -209,12 +209,14 @@
             }
 
             await carregarHistoricoDoFirestore();
+            await carregarSimuladoEmAndamento(user.uid);
             if (usuarioAtual && perfilFirestore.nome) {
                 usuarioAtual.nome = String(perfilFirestore.nome).trim().split(' ')[0].toUpperCase();
             }
             atualizarEstadoCabecalho();
             renderizarMeusCupons();
             renderizarBibliotecaAluno();
+            renderizarListaSimulados();
             renderizarSimuladosSalvosNoLobby();
         }
 
@@ -429,9 +431,11 @@
                     cotaSimulados: null
                 };
                 historicoProvas = [];
+                limparEstadoMemoriaSimuladoEmAndamento();
                 atualizarEstadoCabecalho();
                 renderizarMeusCupons();
                 renderizarBibliotecaAluno();
+                renderizarListaSimulados();
                 renderizarSimuladosSalvosNoLobby();
                 renderizarColunaHistorico();
             }
@@ -1030,6 +1034,509 @@ let aguardandoEscolherApostilaParaCupom = false;
         let relogioIntervalo = null;
         let tempoSegundos = 0;
         const letrasAlternativas = ['A', 'B', 'C', 'D', 'E'];
+        const CHAVE_OCULTAR_DICA_TECLADO = 'materia.ocultar-dica-teclado-prova';
+        let simuladoEmAndamento = null;
+        let syncProgressoTimer = null;
+        let finalizandoSimulado = false;
+
+        function chaveStorageSimuladoAtivo(uid = usuarioAtual?.uid) {
+            return uid ? `materia.simulado-ativo.${uid}` : null;
+        }
+
+        function formatarRelogioSegundos(seg) {
+            const total = Math.max(0, Math.floor(Number(seg) || 0));
+            const m = Math.floor(total / 60);
+            const s = total % 60;
+            return `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+        }
+
+        function calcularSegundosRestantes(ativo = simuladoEmAndamento) {
+            if (!ativo) return 0;
+            if (!ativo.endsAt) return null;
+            return Math.max(0, Math.ceil((ativo.endsAt - Date.now()) / 1000));
+        }
+
+        function textoBadgeEmAndamento(ativo = simuladoEmAndamento) {
+            if (!ativo) return '';
+            const restantes = calcularSegundosRestantes(ativo);
+            if (restantes === null) return 'EM ANDAMENTO · LIVRE';
+            return `EM ANDAMENTO ${formatarRelogioSegundos(restantes)}`;
+        }
+
+        function mostrarNotificacaoAtalhosTeclado() {
+            const ehDesktop = typeof window.matchMedia === 'function'
+                && window.matchMedia('(min-width: 701px) and (hover: hover)').matches;
+            if (!ehDesktop) return;
+            try {
+                if (window.localStorage.getItem(CHAVE_OCULTAR_DICA_TECLADO) === '1') return;
+            } catch (_) { /* modo privado restrito */ }
+            mostrarToast(
+                'info',
+                'Use 1–5 ou A–E para marcar, Enter para avançar e ← → para navegar entre as questões.',
+                {
+                    title: 'Atalhos de teclado',
+                    duration: 9000,
+                    action: {
+                        label: 'Não mostrar mais',
+                        onClick: () => {
+                            try {
+                                window.localStorage.setItem(CHAVE_OCULTAR_DICA_TECLADO, '1');
+                            } catch (_) { /* ignora erro de armazenamento */ }
+                        },
+                    },
+                }
+            );
+        }
+
+        function lerSimuladoEmAndamentoLocal(uid = usuarioAtual?.uid) {
+            const chave = chaveStorageSimuladoAtivo(uid);
+            if (!chave) return null;
+            try {
+                const raw = window.localStorage.getItem(chave);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.simuladoId || !Array.isArray(parsed.questoes) || !parsed.questoes.length) {
+                    return null;
+                }
+                return parsed;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function salvarSimuladoEmAndamentoLocal(ativo = simuladoEmAndamento, uid = usuarioAtual?.uid) {
+            const chave = chaveStorageSimuladoAtivo(uid);
+            if (!chave || !ativo) return;
+            try {
+                window.localStorage.setItem(chave, JSON.stringify(ativo));
+            } catch (_) { /* ignora quota excedida no localStorage */ }
+        }
+
+        function limparSimuladoEmAndamentoLocal(uid = usuarioAtual?.uid) {
+            const chave = chaveStorageSimuladoAtivo(uid);
+            if (!chave) return;
+            try {
+                window.localStorage.removeItem(chave);
+            } catch (_) { /* ignora */ }
+        }
+
+        function pararTickerSimuladoEmAndamento() {
+            if (relogioIntervalo) {
+                clearInterval(relogioIntervalo);
+                relogioIntervalo = null;
+            }
+        }
+
+        function limparEstadoMemoriaSimuladoEmAndamento() {
+            pararTickerSimuladoEmAndamento();
+            if (syncProgressoTimer) {
+                clearTimeout(syncProgressoTimer);
+                syncProgressoTimer = null;
+            }
+            simuladoEmAndamento = null;
+        }
+
+        function payloadConfiguracaoTentativa(ativo = simuladoEmAndamento) {
+            if (!ativo) return {};
+            return {
+                simuladoSlug: ativo.simuladoId,
+                simuladoNome: ativo.simuladoNome,
+                configSimulado: ativo.configSimulado,
+                startedAt: ativo.startedAt,
+                endsAt: ativo.endsAt,
+                questaoAtualIndex: ativo.questaoAtualIndex,
+                questoes: ativo.questoes,
+                updatedAt: ativo.updatedAt,
+            };
+        }
+
+        function normalizarTentativaServidor(row) {
+            if (!row) return null;
+            const cfg = row.configuracao && typeof row.configuracao === 'object' ? row.configuracao : {};
+            const questoes = Array.isArray(cfg.questoes) ? cfg.questoes : [];
+            if (!questoes.length) return null;
+            const simCatalogo = listaSimuladosDisponiveis.find(
+                item => item.uuid === row.simulado_id || item.id === cfg.simuladoSlug
+            );
+            const simuladoId = cfg.simuladoSlug || simCatalogo?.id || row.simulado_id;
+            const startedAt = typeof cfg.startedAt === 'number'
+                ? cfg.startedAt
+                : (row.started_at ? Date.parse(row.started_at) : Date.now());
+            const duracao = Number(row.duracao_segundos) || Number(cfg.configSimulado?.tempo) || 0;
+            const endsAt = cfg.endsAt === null
+                ? null
+                : (typeof cfg.endsAt === 'number' ? cfg.endsAt : (duracao > 0 ? startedAt + duracao * 1000 : null));
+            return {
+                attemptId: row.id || null,
+                simuladoId,
+                simuladoUuid: row.simulado_id || simCatalogo?.uuid || null,
+                simuladoNome: cfg.simuladoNome || simCatalogo?.nome || 'Simulado',
+                modo: row.modo || 'prova',
+                configSimulado: cfg.configSimulado || {
+                    questoes: row.total_questoes || questoes.length,
+                    tempo: duracao,
+                    feedback: false,
+                    minutosOriginais: Math.round(duracao / 60),
+                },
+                startedAt,
+                endsAt,
+                questaoAtualIndex: Math.max(0, Math.min(questoes.length - 1, Number(cfg.questaoAtualIndex) || 0)),
+                questoes,
+                respostas: Array.isArray(row.respostas) ? row.respostas : [],
+                updatedAt: typeof cfg.updatedAt === 'number' ? cfg.updatedAt : startedAt,
+            };
+        }
+
+        async function enviarProgressoSimuladoParaServidor(ativo = simuladoEmAndamento) {
+            if (!ativo?.attemptId || !window.materiaAttempts?.updateProgress) return;
+            try {
+                await window.materiaAttempts.updateProgress(ativo.attemptId, {
+                    configuracao: payloadConfiguracaoTentativa(ativo),
+                    respostas: ativo.respostas || [],
+                });
+            } catch (e) {
+                console.warn('Falha ao sincronizar progresso do simulado:', e);
+            }
+        }
+
+        function agendarSyncSimuladoEmAndamento({ imediato = false } = {}) {
+            if (!simuladoEmAndamento) return;
+            simuladoEmAndamento.questaoAtualIndex = questaoAtualIndex;
+            simuladoEmAndamento.respostas = respostasUsuario;
+            simuladoEmAndamento.updatedAt = Date.now();
+            salvarSimuladoEmAndamentoLocal(simuladoEmAndamento);
+            if (!simuladoEmAndamento.attemptId || !window.materiaAttempts?.updateProgress) return;
+            if (syncProgressoTimer) {
+                clearTimeout(syncProgressoTimer);
+                syncProgressoTimer = null;
+            }
+            if (imediato) {
+                enviarProgressoSimuladoParaServidor(simuladoEmAndamento);
+                return;
+            }
+            const snapshot = simuladoEmAndamento;
+            syncProgressoTimer = setTimeout(() => {
+                syncProgressoTimer = null;
+                if (simuladoEmAndamento && simuladoEmAndamento.attemptId === snapshot.attemptId) {
+                    enviarProgressoSimuladoParaServidor(simuladoEmAndamento);
+                }
+            }, 450);
+        }
+
+        function atualizarVisoresSimuladoEmAndamento() {
+            if (!simuladoEmAndamento) {
+                pararTickerSimuladoEmAndamento();
+                return;
+            }
+            const restantes = calcularSegundosRestantes(simuladoEmAndamento);
+            const visor = document.getElementById('visor-relogio-prova');
+            if (visor && document.getElementById('sim-view-prova')?.classList.contains('active')) {
+                if (restantes === null) {
+                    visor.innerText = 'LIVRE';
+                } else {
+                    tempoSegundos = restantes;
+                    visor.innerText = formatarRelogioSegundos(restantes);
+                }
+            }
+            const textoBadge = textoBadgeEmAndamento(simuladoEmAndamento);
+            document.querySelectorAll('[data-em-andamento-badge]').forEach(el => {
+                if (el.dataset.emAndamentoBadge === simuladoEmAndamento.simuladoId) {
+                    el.textContent = textoBadge;
+                }
+            });
+            if (restantes !== null && restantes <= 0) {
+                pararTickerSimuladoEmAndamento();
+                const naTelaProva = document.getElementById('simulados')?.classList.contains('active')
+                    && document.getElementById('sim-view-prova')?.classList.contains('active');
+                if (naTelaProva) {
+                    finalizarSimulado();
+                } else {
+                    finalizarTentativaExpirada();
+                }
+            }
+        }
+
+        function garantirTickerSimuladoEmAndamento() {
+            pararTickerSimuladoEmAndamento();
+            if (!simuladoEmAndamento) return;
+            atualizarVisoresSimuladoEmAndamento();
+            if (!simuladoEmAndamento || simuladoEmAndamento.endsAt === null) return;
+            relogioIntervalo = setInterval(() => {
+                atualizarVisoresSimuladoEmAndamento();
+            }, 1000);
+        }
+
+        async function encerrarSimuladoEmAndamento({ status = 'finalizado', totalAcertos = 0, nota = null, respostas = [] } = {}) {
+            const ativoAnterior = simuladoEmAndamento;
+            limparEstadoMemoriaSimuladoEmAndamento();
+            limparSimuladoEmAndamentoLocal();
+            renderizarSimuladosSalvosNoLobby();
+            renderizarListaSimulados();
+            if (ativoAnterior?.attemptId && window.materiaAttempts?.finish) {
+                try {
+                    await window.materiaAttempts.finish(ativoAnterior.attemptId, {
+                        status,
+                        totalAcertos,
+                        nota,
+                        respostas,
+                    });
+                } catch (e) {
+                    console.warn('Falha ao finalizar tentativa no servidor:', e);
+                }
+            }
+        }
+
+        async function finalizarTentativaExpirada({ silencioso = false } = {}) {
+            if (!simuladoEmAndamento || finalizandoSimulado) return;
+            finalizandoSimulado = true;
+            try {
+                const ativo = simuladoEmAndamento;
+                const questoes = ativo.questoes || [];
+                const respostas = Array.isArray(ativo.respostas) ? [...ativo.respostas] : [];
+                let totalAcertos = 0;
+                questoes.forEach((q, i) => {
+                    if (!respostas[i]) {
+                        const opcoes = [
+                            { texto: q.Alternativa_Correta || q.Correta || q.correta, tipo: 'correta' },
+                            { texto: q.Incorreta_1 || q.incorreta_1, tipo: 'incorreta' },
+                            { texto: q.Incorreta_2 || q.incorreta_2, tipo: 'incorreta' },
+                            { texto: q.Incorreta_3 || q.incorreta_3, tipo: 'incorreta' },
+                            { texto: q.Incorreta_4 || q.incorreta_4, tipo: 'incorreta' }
+                        ].filter(a => a.texto && a.texto.trim() !== '');
+                        respostas[i] = { questaoOriginal: q, respondida: false, acertou: false, indiceEscolhido: null, ordemExibida: opcoes };
+                    }
+                    if (respostas[i].respondida && respostas[i].acertou) totalAcertos++;
+                });
+                const notaNumerica = questoes.length ? Number(((totalAcertos / questoes.length) * 10).toFixed(1)) : 0;
+                await encerrarSimuladoEmAndamento({
+                    status: 'finalizado',
+                    totalAcertos,
+                    nota: notaNumerica,
+                    respostas,
+                });
+                if (usuarioAtual && usuarioEhPremium() && questoes.length) {
+                    try {
+                        const hoje = new Date().toLocaleDateString('pt-BR');
+                        const notaBase10 = notaNumerica.toFixed(1).replace('.', ',');
+                        await db.collection('usuarios').doc(usuarioAtual.uid).collection('historico').add({
+                            data: hoje,
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            titulo: ativo.simuladoNome,
+                            simuladoId: ativo.simuladoId,
+                            qtdQuestoes: questoes.length,
+                            tempoMinutos: ativo.configSimulado?.minutosOriginais || 0,
+                            notaFormatada: `${notaBase10}/10`,
+                            respostasSalvas: respostas,
+                            questoesSalvas: questoes,
+                        });
+                        await carregarHistoricoDoFirestore();
+                    } catch (e) {
+                        console.error('Erro ao salvar histórico de simulado expirado:', e);
+                    }
+                }
+                if (!silencioso) {
+                    mostrarToast(
+                        'info',
+                        `O tempo do simulado “${ativo.simuladoNome}” acabou e ele foi encerrado automaticamente.`,
+                        { title: 'Tempo encerrado' }
+                    );
+                }
+            } finally {
+                finalizandoSimulado = false;
+            }
+        }
+
+        async function carregarSimuladoEmAndamento(uid) {
+            if (!uid) {
+                limparEstadoMemoriaSimuladoEmAndamento();
+                return;
+            }
+            const local = lerSimuladoEmAndamentoLocal(uid);
+            let servidor = null;
+            let servidorConsultado = false;
+            if (window.materiaAttempts?.loadActive) {
+                try {
+                    const row = await window.materiaAttempts.loadActive(uid);
+                    servidorConsultado = true;
+                    servidor = normalizarTentativaServidor(row);
+                } catch (e) {
+                    console.warn('Não foi possível consultar tentativa em andamento no Supabase:', e);
+                }
+            }
+
+            let escolhido = null;
+            if (servidor) {
+                const mesmoLocal = local && (
+                    (local.attemptId && local.attemptId === servidor.attemptId)
+                    || (!local.attemptId && local.simuladoId === servidor.simuladoId && Math.abs((local.startedAt || 0) - servidor.startedAt) < 15000)
+                );
+                if (mesmoLocal && (local.updatedAt || 0) > (servidor.updatedAt || 0)) {
+                    escolhido = { ...servidor, questaoAtualIndex: local.questaoAtualIndex, respostas: local.respostas, updatedAt: local.updatedAt };
+                } else {
+                    escolhido = servidor;
+                }
+            } else if (servidorConsultado) {
+                if (local && !local.attemptId) {
+                    escolhido = local;
+                } else {
+                    limparSimuladoEmAndamentoLocal(uid);
+                }
+            } else if (local) {
+                escolhido = local;
+            }
+
+            simuladoEmAndamento = escolhido;
+            if (!simuladoEmAndamento) {
+                pararTickerSimuladoEmAndamento();
+                return;
+            }
+
+            salvarSimuladoEmAndamentoLocal(simuladoEmAndamento, uid);
+            const restantes = calcularSegundosRestantes(simuladoEmAndamento);
+            if (restantes !== null && restantes <= 0) {
+                await finalizarTentativaExpirada();
+                return;
+            }
+            if (servidor && local && simuladoEmAndamento.updatedAt > servidor.updatedAt) {
+                enviarProgressoSimuladoParaServidor(simuladoEmAndamento);
+            }
+            garantirTickerSimuladoEmAndamento();
+        }
+
+        async function registrarNovoSimuladoEmAndamento(modo) {
+            const startedAt = Date.now();
+            const duracaoSegundos = Number(configSimulado.tempo) || 0;
+            const endsAt = duracaoSegundos > 0 ? startedAt + duracaoSegundos * 1000 : null;
+            const simCatalogo = listaSimuladosDisponiveis.find(item => item.id === simuladoAtivoId);
+            const simuladoUuid = simuladoAtivoMetadata?.uuid || simCatalogo?.uuid || null;
+
+            simuladoEmAndamento = {
+                attemptId: null,
+                simuladoId: simuladoAtivoId,
+                simuladoUuid,
+                simuladoNome: simuladoAtivoNome,
+                modo: modo || 'prova',
+                configSimulado: { ...configSimulado },
+                startedAt,
+                endsAt,
+                questaoAtualIndex: 0,
+                questoes: listaQuestoes,
+                respostas: respostasUsuario,
+                updatedAt: startedAt,
+            };
+            salvarSimuladoEmAndamentoLocal(simuladoEmAndamento);
+            garantirTickerSimuladoEmAndamento();
+            renderizarSimuladosSalvosNoLobby();
+            renderizarListaSimulados();
+
+            if (usuarioAtual?.uid && simuladoUuid && window.materiaAttempts?.start) {
+                try {
+                    const created = await window.materiaAttempts.start({
+                        userId: usuarioAtual.uid,
+                        simuladoUuid,
+                        modo: modo || 'prova',
+                        totalQuestoes: listaQuestoes.length,
+                        duracaoSegundos,
+                        configuracao: payloadConfiguracaoTentativa(simuladoEmAndamento),
+                        respostas: respostasUsuario,
+                    });
+                    if (created?.id && simuladoEmAndamento && simuladoEmAndamento.startedAt === startedAt) {
+                        simuladoEmAndamento.attemptId = created.id;
+                        salvarSimuladoEmAndamentoLocal(simuladoEmAndamento);
+                    }
+                } catch (e) {
+                    console.warn('Não foi possível registrar tentativa em andamento no Supabase:', e);
+                }
+            }
+        }
+
+        function retomarSimuladoEmAndamento() {
+            if (!simuladoEmAndamento) return;
+            const restantes = calcularSegundosRestantes(simuladoEmAndamento);
+            if (restantes !== null && restantes <= 0) {
+                finalizarTentativaExpirada();
+                return;
+            }
+            simuladoAtivoId = simuladoEmAndamento.simuladoId;
+            simuladoAtivoNome = simuladoEmAndamento.simuladoNome || simuladoAtivoNome;
+            const simCatalogo = listaSimuladosDisponiveis.find(item => item.id === simuladoAtivoId);
+            if (simCatalogo) simuladoAtivoMetadata = simCatalogo;
+            configSimulado = { ...simuladoEmAndamento.configSimulado };
+            listaQuestoes = simuladoEmAndamento.questoes || [];
+            respostasUsuario = Array.isArray(simuladoEmAndamento.respostas) ? simuladoEmAndamento.respostas : [];
+            const indice = Math.max(0, Math.min(listaQuestoes.length - 1, Number(simuladoEmAndamento.questaoAtualIndex) || 0));
+
+            fecharModal('modal-config-simulado');
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('simulados')?.classList.add('active');
+            document.querySelectorAll('.nav-btn[data-section="simulados"]').forEach(b => b.classList.add('active'));
+            document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
+            document.getElementById('sim-view-prova')?.classList.add('active');
+
+            mostrarQuestaoProva(indice);
+            garantirTickerSimuladoEmAndamento();
+            mostrarNotificacaoAtalhosTeclado();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function verificarOuRetomarSimuladoEmAndamento(idClicado) {
+            if (!simuladoEmAndamento) return 'livre';
+            const restantes = calcularSegundosRestantes(simuladoEmAndamento);
+            if (restantes !== null && restantes <= 0) {
+                await finalizarTentativaExpirada();
+                return 'livre';
+            }
+            if (idClicado && simuladoEmAndamento.simuladoId === idClicado) {
+                retomarSimuladoEmAndamento();
+                return 'retomado';
+            }
+            const nomeAtivo = simuladoEmAndamento.simuladoNome || 'outro simulado';
+            mostrarToast(
+                'warning',
+                `Você já tem “${nomeAtivo}” em andamento. Finalize ou desista dele antes de iniciar outro.`,
+                {
+                    title: 'Simulado em andamento',
+                    duration: 7000,
+                    action: {
+                        label: 'Continuar simulado',
+                        onClick: () => retomarSimuladoEmAndamento(),
+                    },
+                }
+            );
+            return 'bloqueado';
+        }
+
+        function aplicarEstadoEmAndamentoNoCard(button, infoContainer, simId, nomeSim) {
+            const ativo = Boolean(simuladoEmAndamento && simuladoEmAndamento.simuladoId === simId);
+            button.classList.toggle('is-in-progress', ativo);
+            const existente = infoContainer.querySelector('.simulado-status-badge');
+            if (existente) existente.remove();
+            if (!ativo) return false;
+            const badge = document.createElement('span');
+            badge.className = 'simulado-status-badge';
+            badge.dataset.emAndamentoBadge = simId;
+            badge.textContent = textoBadgeEmAndamento(simuladoEmAndamento);
+            infoContainer.appendChild(badge);
+            button.setAttribute('aria-label', `Continuar simulado em andamento: ${nomeSim}`);
+            return true;
+        }
+
+        if (!window.__portalSimuladoSyncListenersBound) {
+            window.__portalSimuladoSyncListenersBound = true;
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && simuladoEmAndamento) {
+                    agendarSyncSimuladoEmAndamento({ imediato: true });
+                } else if (document.visibilityState === 'visible' && simuladoEmAndamento) {
+                    atualizarVisoresSimuladoEmAndamento();
+                }
+            });
+            window.addEventListener('pagehide', () => {
+                if (simuladoEmAndamento) {
+                    agendarSyncSimuladoEmAndamento({ imediato: true });
+                }
+            });
+        }
 
         async function carregarSimuladosDoFirebase() {
             try {
@@ -1102,6 +1609,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 titulo.textContent = sim.tituloVisivel || info.area;
                 descricao.textContent = sim.descricaoVisivel || info.assunto;
                 label.append(titulo, descricao);
+                const emAndamento = aplicarEstadoEmAndamentoNoCard(button, label, sim.id, sim.nome);
                 button.append(label);
                 if (sim.capaUrl) {
                     const capa = new Image();
@@ -1110,7 +1618,13 @@ let aguardandoEscolherApostilaParaCupom = false;
                     capa.onerror = () => capa.remove();
                     button.append(capa);
                 }
-                button.onclick = () => abrirDetalheSimulado(sim);
+                button.onclick = () => {
+                    if (emAndamento) {
+                        retomarSimuladoEmAndamento();
+                        return;
+                    }
+                    abrirDetalheSimulado(sim);
+                };
                 return button;
             }));
             if (!filtrados.length) container.innerHTML = '<p class="catalog-empty">Nenhum simulado encontrado para esta busca.</p>';
@@ -1622,6 +2136,7 @@ let aguardandoEscolherApostilaParaCupom = false;
                 button.querySelector('strong').textContent = sim.area;
                 button.querySelector('.info span').textContent = sim.assunto;
                 button.setAttribute('aria-label', `Iniciar simulado: ${sim.nome}`);
+                aplicarEstadoEmAndamentoNoCard(button, button.querySelector('.info'), sim.id, sim.nome);
                 button.onclick = () => fluxoClicarSimuladoParaConfigurar(sim.nome, sim.id);
             });
             container.querySelectorAll('.btn-excluir-lateral').forEach((button, index) => {
@@ -1632,6 +2147,20 @@ let aguardandoEscolherApostilaParaCupom = false;
 
         function pedirRemoverSimulado(event, idSimulado, area, assunto) {
             event.stopPropagation();
+            if (simuladoEmAndamento && simuladoEmAndamento.simuladoId === idSimulado) {
+                mostrarToast(
+                    'warning',
+                    'Este simulado está em andamento. Finalize ou desista dele antes de removê-lo do painel.',
+                    {
+                        title: 'Simulado em andamento',
+                        action: {
+                            label: 'Continuar simulado',
+                            onClick: () => retomarSimuladoEmAndamento(),
+                        },
+                    }
+                );
+                return;
+            }
             idSimuladoParaRemover = idSimulado;
             document.getElementById('texto-confirma-remove').innerText = `Remover simulado de\n${area}: ${assunto}?`;
             abrirModal('modal-confirm-remove');
@@ -1693,6 +2222,9 @@ let aguardandoEscolherApostilaParaCupom = false;
             if (idClicado) simuladoAtivoId = idClicado;
 
             exigirLoginPrimeiro(async () => {
+                const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
+                if (statusAndamento !== 'livre') return;
+
                 document.getElementById('titulo-config-modal').innerText = simuladoAtivoNome;
                 
                 try {
@@ -1790,6 +2322,8 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         async function iniciarExecucaoSimulado(modo) {
+            const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
+            if (statusAndamento !== 'livre') return;
             if (modo === 'personalizado' && simuladoAtivoMetadata.incluirModoPersonalizado === false) {
                 return;
             }
@@ -1872,7 +2406,9 @@ let aguardandoEscolherApostilaParaCupom = false;
                 return;
             }
             mostrarQuestaoProva(0);
+            await registrarNovoSimuladoEmAndamento(modo);
             iniciarCronometroProva();
+            mostrarNotificacaoAtalhosTeclado();
         }
 
         function desenharPaginacaoTopoProva() {
@@ -1967,6 +2503,9 @@ let aguardandoEscolherApostilaParaCupom = false;
             } else {
                 btnAvancar.innerHTML = `Próximo<br><span>▶</span>`;
             }
+            if (simuladoEmAndamento && simuladoEmAndamento.simuladoId === simuladoAtivoId) {
+                agendarSyncSimuladoEmAndamento();
+            }
         }
 
         function assinalarAlternativa(idx) { 
@@ -2060,12 +2599,17 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         function iniciarCronometroProva() {
-            if (relogioIntervalo) clearInterval(relogioIntervalo);
             const visor = document.getElementById('visor-relogio-prova');
-            if (configSimulado.tempo <= 0) {
-                visor.innerText = "LIVRE";
+            if (configSimulado.tempo <= 0 || (simuladoEmAndamento && simuladoEmAndamento.endsAt === null)) {
+                pararTickerSimuladoEmAndamento();
+                if (visor) visor.innerText = "LIVRE";
                 return;
             }
+            if (simuladoEmAndamento) {
+                garantirTickerSimuladoEmAndamento();
+                return;
+            }
+            pararTickerSimuladoEmAndamento();
             tempoSegundos = configSimulado.tempo;
             atualizarTextoRelogio(visor);
 
@@ -2073,27 +2617,29 @@ let aguardandoEscolherApostilaParaCupom = false;
                 tempoSegundos--;
                 atualizarTextoRelogio(visor);
                 if (tempoSegundos <= 0) {
-                    clearInterval(relogioIntervalo);
+                    pararTickerSimuladoEmAndamento();
                     finalizarSimulado();
                 }
             }, 1000);
         }
 
         function atualizarTextoRelogio(visor) {
-            const m = Math.floor(tempoSegundos / 60);
-            const s = tempoSegundos % 60;
-            visor.innerText = `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+            if (!visor) return;
+            visor.innerText = formatarRelogioSegundos(tempoSegundos);
         }
 
         async function abandonarSimulado() {
+            const avisoCota = usuarioTemAcessoIlimitadoSimulados()
+                ? ''
+                : ' No plano grátis, o uso já iniciado não é devolvido.';
             const confirmado = await confirmarAcao({
                 title: 'Desistir do simulado?',
-                message: 'Seu progresso nesta tentativa será perdido e você voltará para a tela de simulados.',
+                message: `Seu progresso nesta tentativa será perdido e você voltará para a tela de simulados.${avisoCota}`,
                 confirmLabel: 'Desistir',
                 tone: 'danger'
             });
             if (confirmado) {
-                if (relogioIntervalo) clearInterval(relogioIntervalo);
+                await encerrarSimuladoEmAndamento({ status: 'abandonado', respostas: respostasUsuario });
                 voltarParaLobbySimulado();
             }
         }
@@ -2102,47 +2648,61 @@ let aguardandoEscolherApostilaParaCupom = false;
            6. GABARITO E HISTÓRICO (SALVO NO FIRESTORE)
            ========================================================= */
         async function finalizarSimulado() {
-            if (relogioIntervalo) clearInterval(relogioIntervalo);
+            if (finalizandoSimulado) return;
+            finalizandoSimulado = true;
+            try {
+                pararTickerSimuladoEmAndamento();
 
-            let totalAcertos = 0;
-            listaQuestoes.forEach((q, i) => {
-                if (!respostasUsuario[i]) {
-                    let opcoes = [
-                        { texto: q.Alternativa_Correta || q.Correta || q.correta, tipo: 'correta' },
-                        { texto: q.Incorreta_1 || q.incorreta_1, tipo: 'incorreta' },
-                        { texto: q.Incorreta_2 || q.incorreta_2, tipo: 'incorreta' },
-                        { texto: q.Incorreta_3 || q.incorreta_3, tipo: 'incorreta' },
-                        { texto: q.Incorreta_4 || q.incorreta_4, tipo: 'incorreta' }
-                    ].filter(a => a.texto && a.texto.trim() !== "");
-                    respostasUsuario[i] = { questaoOriginal: q, respondida: false, acertou: false, indiceEscolhido: null, ordemExibida: opcoes };
+                let totalAcertos = 0;
+                listaQuestoes.forEach((q, i) => {
+                    if (!respostasUsuario[i]) {
+                        let opcoes = [
+                            { texto: q.Alternativa_Correta || q.Correta || q.correta, tipo: 'correta' },
+                            { texto: q.Incorreta_1 || q.incorreta_1, tipo: 'incorreta' },
+                            { texto: q.Incorreta_2 || q.incorreta_2, tipo: 'incorreta' },
+                            { texto: q.Incorreta_3 || q.incorreta_3, tipo: 'incorreta' },
+                            { texto: q.Incorreta_4 || q.incorreta_4, tipo: 'incorreta' }
+                        ].filter(a => a.texto && a.texto.trim() !== "");
+                        respostasUsuario[i] = { questaoOriginal: q, respondida: false, acertou: false, indiceEscolhido: null, ordemExibida: opcoes };
+                    }
+                    if (respostasUsuario[i].respondida && respostasUsuario[i].acertou) totalAcertos++;
+                });
+
+                const hoje = new Date().toLocaleDateString('pt-BR');
+                const notaNumerica = listaQuestoes.length ? Number(((totalAcertos / listaQuestoes.length) * 10).toFixed(1)) : 0;
+                const notaBase10 = notaNumerica.toFixed(1).replace('.', ',');
+                await encerrarSimuladoEmAndamento({
+                    status: 'finalizado',
+                    totalAcertos,
+                    nota: notaNumerica,
+                    respostas: respostasUsuario,
+                });
+
+                const novoRegisto = {
+                    data: hoje,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                    titulo: simuladoAtivoNome,
+                    simuladoId: simuladoAtivoId,
+                    qtdQuestoes: listaQuestoes.length,
+                    tempoMinutos: configSimulado.minutosOriginais || 10,
+                    notaFormatada: `${notaBase10}/10`,
+                    respostasSalvas: respostasUsuario,
+                    questoesSalvas: listaQuestoes
+                };
+
+                if (usuarioAtual && usuarioEhPremium()) {
+                    try {
+                        await db.collection("usuarios").doc(usuarioAtual.uid).collection("historico").add(novoRegisto);
+                        await carregarHistoricoDoFirestore();
+                    } catch (e) {
+                        console.error("Erro ao salvar histórico no Firestore:", e);
+                    }
                 }
-                if (respostasUsuario[i].respondida && respostasUsuario[i].acertou) totalAcertos++;
-            });
 
-            const hoje = new Date().toLocaleDateString('pt-BR');
-            const notaBase10 = ((totalAcertos / listaQuestoes.length) * 10).toFixed(1).replace('.', ',');
-            const novoRegisto = {
-                data: hoje,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-                titulo: simuladoAtivoNome,
-                simuladoId: simuladoAtivoId,
-                qtdQuestoes: listaQuestoes.length,
-                tempoMinutos: configSimulado.minutosOriginais || 10,
-                notaFormatada: `${notaBase10}/10`,
-                respostasSalvas: respostasUsuario,
-                questoesSalvas: listaQuestoes
-            };
-
-            if (usuarioAtual && usuarioEhPremium()) {
-                try {
-                    await db.collection("usuarios").doc(usuarioAtual.uid).collection("historico").add(novoRegisto);
-                    await carregarHistoricoDoFirestore();
-                } catch (e) {
-                    console.error("Erro ao salvar histórico no Firestore:", e);
-                }
+                abrirRevisaoModal(respostasUsuario, totalAcertos, listaQuestoes.length);
+            } finally {
+                finalizandoSimulado = false;
             }
-
-            abrirRevisaoModal(respostasUsuario, totalAcertos, listaQuestoes.length);
         }
 
         function abrirRevisaoModal(respostas, acertos, total) {
@@ -2234,6 +2794,8 @@ let aguardandoEscolherApostilaParaCupom = false;
         }
 
         async function refazerMesmoSimulado() {
+            const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
+            if (statusAndamento !== 'livre') return;
             if (!usuarioTemAcessoIlimitadoSimulados()) {
                 const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
                 if (cota.disponiveis <= 0) {
@@ -2272,7 +2834,9 @@ let aguardandoEscolherApostilaParaCupom = false;
             document.querySelectorAll('.view-simulado').forEach(v => v.classList.remove('active'));
             document.getElementById('sim-view-prova').classList.add('active');
             mostrarQuestaoProva(0);
+            await registrarNovoSimuladoEmAndamento(configSimulado.feedback ? 'personalizado' : 'prova');
             iniciarCronometroProva();
+            mostrarNotificacaoAtalhosTeclado();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 

@@ -6,12 +6,16 @@ let nextToastId = 0
 
 export function showToast(type, message, options = {}) {
   const normalizedType = TOAST_TITLE[type] ? type : 'info'
+  const action = options.action && typeof options.action.onClick === 'function'
+    ? { label: String(options.action.label || 'OK'), onClick: options.action.onClick }
+    : null
   const detail = {
     id: ++nextToastId,
     type: normalizedType,
     message: String(message || ''),
     title: options.title || TOAST_TITLE[normalizedType],
     duration: options.duration ?? TOAST_DURATION[normalizedType],
+    action,
   }
   window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail }))
   return detail.id

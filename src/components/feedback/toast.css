@@ -61,6 +61,24 @@
   line-height: 1.42;
 }
 
+.materia-toast__action {
+  margin-top: 9px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 32%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--toast-accent) 9%, white);
+  color: var(--toast-accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.materia-toast__action:hover {
+  background: var(--toast-accent);
+  color: #fff;
+}
+
 .materia-toast__close {
   width: 28px;
   height: 28px;
