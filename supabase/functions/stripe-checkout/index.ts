@@ -39,8 +39,28 @@ Deno.serve(async req => {
     }
     const { data: existing } = check(await db.from('payment_customers').select('provider_customer_id').eq('user_id',user.id).eq('provider','stripe').maybeSingle());
     let customerId = existing?.provider_customer_id;
+    let recreated = false;
+    if (customerId) {
+      try {
+        const retrieved = await stripe.customers.retrieve(customerId);
+        if ('deleted' in retrieved && retrieved.deleted) {
+          customerId = undefined;
+          recreated = true;
+        }
+      } catch (err) {
+        if (err instanceof Stripe.errors.StripeInvalidRequestError && err.code === 'resource_missing') {
+          customerId = undefined;
+          recreated = true;
+        } else {
+          throw err;
+        }
+      }
+    }
     if (!customerId) {
-      const customer = await stripe.customers.create({ email: user.email, metadata: { user_id: user.id, application: 'materia' } }, { idempotencyKey: `materia-customer-${user.id}` });
+      const customer = await stripe.customers.create(
+        { email: user.email, metadata: { user_id: user.id, application: 'materia' } },
+        { idempotencyKey: recreated ? `materia-customer-${user.id}-${crypto.randomUUID()}` : `materia-customer-${user.id}` },
+      );
       customerId = customer.id;
       check(await db.from('payment_customers').upsert({ user_id: user.id, provider: 'stripe', provider_customer_id: customerId }, { onConflict:'user_id,provider' }));
     }

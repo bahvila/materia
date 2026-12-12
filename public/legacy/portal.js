@@ -2394,6 +2394,48 @@ let aguardandoEscolherApostilaParaCupom = false;
             abrirCatalogoSimulados();
         }
 
+        function criarEntradaSimuladoSalvo(sim) {
+            const info = extrairAreaAssunto(sim.nome);
+            return {
+                nome: sim.nome,
+                id: sim.id,
+                area: sim.tituloVisivel || info.area,
+                assunto: sim.descricaoVisivel || info.assunto,
+                areaLimpa: info.areaLimpa,
+            };
+        }
+
+        function obterConjuntoSimuladosMesmaTag(sim, listaJaSalvos = []) {
+            const tagsDoSimulado = (Array.isArray(sim?.tags) ? sim.tags : String(sim?.tags || '').split(','))
+                .map(t => String(t || '').trim())
+                .filter(Boolean);
+            if (!tagsDoSimulado.length) return null;
+
+            const idsJaSalvos = new Set((listaJaSalvos || []).map(item => item.id));
+            idsJaSalvos.add(sim.id);
+
+            let melhorConjunto = null;
+            for (const tag of tagsDoSimulado) {
+                const tagNorm = textoCatalogo(tag);
+                if (!tagNorm) continue;
+                const doMesmoConjunto = listaSimuladosDisponiveis.filter(item => {
+                    const tagsItem = (Array.isArray(item.tags) ? item.tags : String(item.tags || '').split(','))
+                        .map(t => textoCatalogo(t))
+                        .filter(Boolean);
+                    return tagsItem.includes(tagNorm);
+                });
+                const faltantes = doMesmoConjunto.filter(item => !idsJaSalvos.has(item.id));
+                if (faltantes.length > 0 && (!melhorConjunto || doMesmoConjunto.length > melhorConjunto.todos.length)) {
+                    melhorConjunto = {
+                        tag,
+                        todos: doMesmoConjunto,
+                        faltantes,
+                    };
+                }
+            }
+            return melhorConjunto;
+        }
+
         function iniciarSimuladoDoDetalhe() {
             if (!simuladoDetalhe) return;
             const sim = simuladoDetalhe;
@@ -2403,21 +2445,49 @@ let aguardandoEscolherApostilaParaCupom = false;
             }
             exigirLoginPrimeiro(async () => {
                 if (aviso) aviso.textContent = 'Entre para sincronizar simulados, cupons e sua biblioteca.';
-                const info = extrairAreaAssunto(sim.nome);
-                const entrada = {
-                    nome: sim.nome,
-                    id: sim.id,
-                    area: sim.tituloVisivel || info.area,
-                    assunto: sim.descricaoVisivel || info.assunto,
-                    areaLimpa: info.areaLimpa,
-                };
+                if (!listaSimuladosDisponiveis.length) {
+                    await carregarSimuladosDoFirebase();
+                }
+
                 const listaAtual = perfilFirestore.simuladosAdicionados || [];
-                if (!listaAtual.some(s => s.id === sim.id)) {
+                const conjunto = obterConjuntoSimuladosMesmaTag(sim, listaAtual);
+                let adicionarTodosDoConjunto = false;
+
+                if (conjunto && conjunto.faltantes.length > 0) {
+                    const qtdFaltantes = conjunto.faltantes.length;
+                    const totalConjunto = conjunto.todos.length;
+                    adicionarTodosDoConjunto = await confirmarAcao({
+                        title: `Adicionar também todos os simulados do conjunto “${conjunto.tag}” em Meus simulados?`,
+                        message: `Encontramos mais ${qtdFaltantes} ${qtdFaltantes === 1 ? 'simulado' : 'simulados'} com a tag ${conjunto.tag} (${totalConjunto} no total). Deseja adicionar todos ao seu painel?`,
+                        confirmLabel: 'Sim, adicionar todos',
+                        cancelLabel: 'Apenas este',
+                    });
+                }
+
+                const paraAdicionar = adicionarTodosDoConjunto && conjunto
+                    ? [sim, ...conjunto.faltantes].sort((a, b) =>
+                        String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true })
+                    )
+                    : [sim];
+
+                const idsExistentes = new Set(listaAtual.map(s => s.id));
+                const novasEntradas = paraAdicionar
+                    .filter(item => item && !idsExistentes.has(item.id))
+                    .map(criarEntradaSimuladoSalvo);
+
+                if (novasEntradas.length > 0) {
                     try {
-                        const simuladosAdicionados = [...listaAtual, entrada];
+                        const simuladosAdicionados = [...listaAtual, ...novasEntradas];
                         await db.collection('usuarios').doc(usuarioAtual.uid).set({ simuladosAdicionados }, { merge: true });
                         perfilFirestore.simuladosAdicionados = simuladosAdicionados;
                         renderizarSimuladosSalvosNoLobby();
+                        if (adicionarTodosDoConjunto && conjunto) {
+                            mostrarToast(
+                                'success',
+                                `Todos os ${conjunto.todos.length} simulados do conjunto “${conjunto.tag}” foram adicionados em Meus simulados.`,
+                                { title: 'Conjunto adicionado' }
+                            );
+                        }
                     } catch (error) {
                         console.error('Erro ao adicionar simulado automaticamente:', error);
                     }

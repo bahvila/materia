@@ -53,7 +53,7 @@
 
                 <!-- Aba 1: Inserir Código -->
                 <div id="conteudo-cupom-inserir" class="caixa-interna-cupom">
-                    <input type="text" id="input-codigo-cupom" class="input-digitar-cupom" placeholder="Digitar">
+                    <input type="text" id="input-codigo-cupom" class="input-digitar-cupom" placeholder="Digitar" enterkeyhint="done" onkeydown="if (event.key === 'Enter') { event.preventDefault(); confirmarCodigoCupom(); }">
                     <button class="btn-amarelo-cupom" onclick="confirmarCodigoCupom()">confirmar</button>
                 </div>
 
