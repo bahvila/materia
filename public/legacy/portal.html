@@ -65,6 +65,11 @@
         </div>
     </header>
 
+    <div id="admin-maintenance-banner" class="admin-maintenance-banner" role="status" hidden>
+        <span id="admin-maintenance-banner-text">Modo manutenção ATIVO — somente administradores conseguem navegar na plataforma.</span>
+        <button type="button" class="admin-maintenance-banner__btn" onclick="abrirPainelManutencaoAdmin()">Gerenciar manutenção</button>
+    </div>
+
     <div class="container">
 
         <!-- =========================================================
@@ -79,6 +84,9 @@
                     <button onclick="executarBuscaInicial()">Buscar</button>
                 </div>
             </div>
+            <section id="home-maintenance-notice" class="home-maintenance-band" aria-live="polite" hidden>
+                <div id="home-maintenance-notice-content" class="home-maintenance-band__inner"></div>
+            </section>
         </div>
 
         <!-- =========================================================
@@ -179,6 +187,7 @@
                 <div class="catalog-layout">
                     <aside class="catalog-sidebar" aria-label="Tags dos meus simulados"><div id="catalog-tags-salvos" class="catalog-tags"></div></aside>
                     <div class="catalog-main">
+                        <div id="lobby-maintenance-notice" class="lobby-maintenance-banner" role="status" hidden></div>
                         <h1>Meus simulados</h1>
                         <p>Pratique para a ANAC com simulados online por assunto, gabarito comentado e histórico de desempenho.</p>
                         <div class="lobby-search-row">
@@ -667,6 +676,18 @@
                 <button type="button" class="btn-texto-vermelho" onclick="fecharModalReportarQuestao()">NÃO</button>
                 <button type="button" id="btn-confirmar-report" class="btn-texto-verde" onclick="confirmarReportarQuestao()">CONFIRMAR</button>
             </div>
+        </div>
+    </div>
+
+    <!-- TELA FULL-SCREEN DE MODO MANUTENÇÃO -->
+    <div id="maintenance-screen" class="maintenance-screen" role="alertdialog" aria-modal="true" aria-labelledby="maintenance-screen-title" hidden>
+        <div class="maintenance-screen__card">
+            <div class="maintenance-screen__logo-box">
+                <img src="/assets/icone-materia-marrom.png" alt="Matéria">
+            </div>
+            <h1 id="maintenance-screen-title" class="maintenance-screen__title">MATÉRIA<br>EM MANUTENÇÃO</h1>
+            <p id="maintenance-screen-subtitle" class="maintenance-screen__subtitle">VOLTAMOS LOGO</p>
+            <p id="maintenance-screen-footer" class="maintenance-screen__footer">agradecemos a compreensão</p>
         </div>
     </div>
 

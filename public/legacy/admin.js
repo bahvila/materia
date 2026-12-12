@@ -2,7 +2,7 @@
         firebase.initializeApp({ provider: "supabase" });
         const db = firebase.firestore();
         const auth = firebase.auth();
-        const adminSections = ['simulados', 'pagina', 'cupons', 'tags', 'reportadas'];
+        const adminSections = ['simulados', 'pagina', 'cupons', 'tags', 'reportadas', 'manutencao'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
         const COR_CARD_PADRAO = '#604b42';
@@ -65,7 +65,7 @@
 
         function secaoAdminAtual() {
             try {
-                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas)/);
+                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas|manutencao)/);
                 if (parentMatch) return parentMatch[1];
             } catch (_) { /* iframe isolado: usa a query local */ }
             const querySection = new URLSearchParams((window.portalCurrentRoute?.() || window.location.search).split('?').pop()).get('section');
@@ -81,6 +81,7 @@
             if (target === 'simulados') carregarTagsFormularioAdmin('simulado');
             if (target === 'pagina') atualizarSelectSimuladosPagina();
             if (target === 'reportadas') carregarQuestoesReportadasAdmin();
+            if (target === 'manutencao') carregarManutencaoAdmin();
             if (updateAddress && window.parent === window) {
                 window.history.pushState({}, '', window.portalRouteUrl(`/admin?section=${target}`));
             } else if (updateAddress) {
@@ -148,6 +149,7 @@
                 carregarTagsAdmin();
                 carregarTagsFormularioAdmin('simulado');
                 carregarQuestoesReportadasAdmin();
+                carregarManutencaoAdmin();
             } else {
                 boxLogin.style.display = 'flex';
                 boxLogado.style.display = 'none';
@@ -823,6 +825,7 @@ function alternarCamposTipoCupomAdmin() {
             const duracaoDias = (tipo === 'premium' && !isNaN(cron2Input) && cron2Input > 0) ? cron2Input : null;
             const descontoPorcentagem = (tipo === 'apostila') ? Math.min(100, Math.max(1, descInput || 100)) : null;
             const limiteUsos = (!isNaN(limiteInput) && limiteInput > 0) ? limiteInput : null;
+            const permitirMultiplosUsos = Boolean(document.getElementById('adm-cupom-multi-uso')?.checked);
 
             let tituloGerado = "";
             if (tipo === 'premium') {
@@ -843,6 +846,7 @@ function alternarCamposTipoCupomAdmin() {
                     duracaoDias,
                     descontoPorcentagem,
                     limiteUsos,
+                    permitirMultiplosUsos,
                     usosAtuais: 0,
                     ativoParaObter: true
                 });
@@ -850,6 +854,8 @@ function alternarCamposTipoCupomAdmin() {
                 definirStatus('status-cupom-admin', `Cupom '${codigo}' criado com sucesso.`);
                 mostrarToast('success', `O cupom ${codigo} foi criado e já está disponível.`, { title: 'Cupom criado' });
                 document.getElementById('adm-cupom-codigo').value = "";
+                const chkMulti = document.getElementById('adm-cupom-multi-uso');
+                if (chkMulti) chkMulti.checked = false;
                 await carregarCuponsNoAdmin();
             } catch (e) {
                 mostrarToast('error', e.message || 'Não foi possível criar o cupom.', { title: 'Erro ao criar cupom' });
@@ -886,7 +892,8 @@ function alternarCamposTipoCupomAdmin() {
                         ? 'Remove Premium (volta ao Grátis)'
                         : `Desconto: ${c.descontoPorcentagem}% OFF`;
 
-                let textoLimite = c.limiteUsos ? `${c.usosAtuais || 0}/${c.limiteUsos} obtidos` : `${c.usosAtuais || 0} obtidos (Ilimitado)`;
+                let textoLimite = c.limiteUsos ? `${c.usosAtuais || 0}/${c.limiteUsos} usos` : `${c.usosAtuais || 0} usos (Ilimitado)`;
+                let textoModoUso = c.permitirMultiplosUsos ? 'Vários usos/usuário' : '1 uso/usuário';
 
                 const card = document.createElement('div');
                 card.style.cssText = `display:flex; justify-content:space-between; align-items:center; padding:10px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px; background:${podeObter ? '#fff' : '#f5f5f5'};`;
@@ -901,7 +908,7 @@ function alternarCamposTipoCupomAdmin() {
 
                 const metaEl = document.createElement('span');
                 metaEl.style.cssText = 'font-size:11px; color:#555; font-weight:600;';
-                metaEl.textContent = `⏳ ${textoCron1} | ⚡ ${textoDetalhe} | 👥 ${textoLimite}`;
+                metaEl.textContent = `⏳ ${textoCron1} | ⚡ ${textoDetalhe} | 👥 ${textoLimite} | 🔁 ${textoModoUso}`;
                 info.append(metaEl, document.createElement('br'));
 
                 const statusEl = document.createElement('span');
@@ -2021,5 +2028,277 @@ async function excluirQuestaoReportada() {
         mostrarToast('error', error?.message || 'Não foi possível excluir a questão.', { title: 'Erro ao excluir' });
     } finally {
         salvandoQuestaoReportada = false;
+    }
+}
+
+/* =========================================================
+   MODO MANUTENÇÃO (AGENDAMENTO, AVISO E ATIVAÇÃO IMEDIATA)
+   ========================================================= */
+let estadoManutencaoAdmin = null;
+let salvandoManutencaoAdmin = false;
+
+function paraDatetimeLocalInput(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatarDataHoraBrAdmin(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function formatarTituloPreviewManutencao(titulo) {
+    const limpo = String(titulo || 'MATÉRIA EM MANUTENÇÃO').trim() || 'MATÉRIA EM MANUTENÇÃO';
+    if (/^MAT[ÉE]RIA\s+EM\s+MANUTEN[ÇC][ÃA]O$/i.test(limpo)) {
+        return 'MATÉRIA\nEM MANUTENÇÃO';
+    }
+    return limpo;
+}
+
+function atualizarPreviewTelaManutencao() {
+    const titulo = document.getElementById('adm-manut-titulo')?.value || 'MATÉRIA EM MANUTENÇÃO';
+    const subtitulo = document.getElementById('adm-manut-subtitulo')?.value || 'VOLTAMOS LOGO';
+    const rodape = document.getElementById('adm-manut-rodape')?.value || 'agradecemos a compreensão';
+    const elTitulo = document.getElementById('adm-manut-preview-titulo');
+    const elSub = document.getElementById('adm-manut-preview-subtitulo');
+    const elRod = document.getElementById('adm-manut-preview-rodape');
+    if (elTitulo) elTitulo.textContent = formatarTituloPreviewManutencao(titulo);
+    if (elSub) elSub.textContent = subtitulo;
+    if (elRod) elRod.textContent = rodape;
+}
+
+function sincronizarManutencaoNoPortal() {
+    try {
+        window.parent?.carregarEstadoManutencao?.();
+    } catch (_) { /* iframe isolado */ }
+}
+
+function renderizarStatusManutencaoAdmin(dados) {
+    const card = document.getElementById('adm-manut-status-card');
+    const pill = document.getElementById('adm-manut-status-pill');
+    const desc = document.getElementById('adm-manut-status-desc');
+    const badge = document.getElementById('badge-admin-manutencao');
+    const info = dados || {};
+
+    const inMaint = info.in_maintenance === true;
+    const blocked = info.simulados_blocked === true;
+    const scheduled = Boolean(info.maintenance_scheduled_at);
+    const quando = formatarDataHoraBrAdmin(info.maintenance_scheduled_at);
+    const bloqueioDesde = formatarDataHoraBrAdmin(info.block_starts_at);
+    const horasAntes = Number(info.block_simulados_hours_before) || 0;
+
+    if (badge) {
+        if (inMaint) {
+            badge.textContent = 'ON';
+            badge.hidden = false;
+        } else if (blocked || scheduled) {
+            badge.textContent = '!';
+            badge.hidden = false;
+        } else {
+            badge.hidden = true;
+        }
+    }
+
+    if (!card || !pill || !desc) return;
+    card.classList.remove('is-normal', 'is-notice', 'is-preblock', 'is-maintenance');
+
+    if (inMaint) {
+        card.classList.add('is-maintenance');
+        pill.textContent = 'Manutenção ativa';
+        desc.textContent = quando
+            ? `Plataforma fechada para estudantes desde ${quando} (ou ativação manual). Somente administradores conseguem navegar e testar.`
+            : 'Plataforma fechada para estudantes (ativação manual). Somente administradores conseguem navegar e testar.';
+    } else if (blocked) {
+        card.classList.add('is-preblock');
+        pill.textContent = 'Bloqueio antecipado ativo';
+        desc.textContent = quando
+            ? `Novos simulados estão bloqueados para estudantes desde ${bloqueioDesde || 'agora'}. A manutenção completa começará em ${quando}.`
+            : 'Novos simulados estão temporariamente bloqueados para estudantes.';
+    } else if (scheduled) {
+        card.classList.add('is-notice');
+        pill.textContent = 'Manutenção agendada';
+        desc.textContent = horasAntes > 0
+            ? `Agendada para ${quando}. Novos simulados serão bloqueados ${horasAntes}h antes (${bloqueioDesde}).`
+            : `Agendada para ${quando} (sem bloqueio antecipado antes desse horário).`;
+    } else {
+        card.classList.add('is-normal');
+        pill.textContent = 'Plataforma normal';
+        desc.textContent = 'Nenhuma manutenção ativa ou agendada no momento.';
+    }
+}
+
+async function carregarManutencaoAdmin() {
+    if (!window.materiaMaintenance?.getStatus) return;
+    try {
+        const dados = await window.materiaMaintenance.getStatus();
+        estadoManutencaoAdmin = dados || null;
+        renderizarStatusManutencaoAdmin(dados);
+
+        const dataHoraEl = document.getElementById('adm-manut-datahora');
+        const horasEl = document.getElementById('adm-manut-horas-antes');
+        const avisoEl = document.getElementById('adm-manut-aviso-inicio');
+        const tituloEl = document.getElementById('adm-manut-titulo');
+        const subEl = document.getElementById('adm-manut-subtitulo');
+        const rodEl = document.getElementById('adm-manut-rodape');
+
+        if (dataHoraEl) dataHoraEl.value = paraDatetimeLocalInput(dados?.maintenance_scheduled_at);
+        if (horasEl) horasEl.value = String(dados?.block_simulados_hours_before ?? 2);
+        if (avisoEl) avisoEl.value = dados?.home_notice_text || '';
+        if (tituloEl) tituloEl.value = dados?.maintenance_title || 'MATÉRIA EM MANUTENÇÃO';
+        if (subEl) subEl.value = dados?.maintenance_subtitle || 'VOLTAMOS LOGO';
+        if (rodEl) rodEl.value = dados?.maintenance_footer || 'agradecemos a compreensão';
+        atualizarPreviewTelaManutencao();
+    } catch (error) {
+        console.error('Erro ao carregar configurações de manutenção:', error);
+        definirStatus('status-manutencao', error?.message || 'Não foi possível carregar o status da manutenção.', 'error');
+    }
+}
+
+function lerCamposManutencaoAdmin() {
+    const rawDate = (document.getElementById('adm-manut-datahora')?.value || '').trim();
+    const horasAntes = Math.max(0, Math.min(168, parseInt(document.getElementById('adm-manut-horas-antes')?.value || '0', 10) || 0));
+    const homeNoticeText = (document.getElementById('adm-manut-aviso-inicio')?.value || '').trim();
+    const maintenanceTitle = (document.getElementById('adm-manut-titulo')?.value || '').trim() || 'MATÉRIA EM MANUTENÇÃO';
+    const maintenanceSubtitle = (document.getElementById('adm-manut-subtitulo')?.value || '').trim() || 'VOLTAMOS LOGO';
+    const maintenanceFooter = (document.getElementById('adm-manut-rodape')?.value || '').trim() || 'agradecemos a compreensão';
+
+    let maintenanceScheduledAt = null;
+    if (rawDate) {
+        const parsed = new Date(rawDate);
+        if (Number.isNaN(parsed.getTime())) {
+            throw new Error('Informe uma data e hora válidas para a manutenção.');
+        }
+        maintenanceScheduledAt = parsed.toISOString();
+    }
+
+    return {
+        maintenanceScheduledAt,
+        blockSimuladosHoursBefore: horasAntes,
+        homeNoticeText,
+        maintenanceTitle,
+        maintenanceSubtitle,
+        maintenanceFooter,
+    };
+}
+
+async function salvarAgendamentoManutencaoAdmin() {
+    if (salvandoManutencaoAdmin || !window.materiaMaintenance?.save) return;
+    let campos;
+    try {
+        campos = lerCamposManutencaoAdmin();
+    } catch (err) {
+        mostrarToast('warning', err.message, { title: 'Data inválida' });
+        return;
+    }
+
+    if (!campos.maintenanceScheduledAt) {
+        mostrarToast('warning', 'Escolha o dia e a hora da manutenção para agendar (ou use "Ativar modo manutenção agora").', { title: 'Data obrigatória' });
+        document.getElementById('adm-manut-datahora')?.focus();
+        return;
+    }
+
+    salvandoManutencaoAdmin = true;
+    definirStatus('status-manutencao', 'Salvando agendamento de manutenção...');
+    try {
+        const atualizado = await window.materiaMaintenance.save({
+            maintenanceActive: false,
+            ...campos,
+        });
+        estadoManutencaoAdmin = atualizado;
+        renderizarStatusManutencaoAdmin(atualizado);
+        definirStatus('status-manutencao', 'Agendamento e aviso salvos com sucesso.');
+        mostrarToast('success', 'Manutenção programada e aviso da tela inicial atualizados.', { title: 'Agendamento salvo' });
+        sincronizarManutencaoNoPortal();
+    } catch (error) {
+        console.error('Erro ao agendar manutenção:', error);
+        definirStatus('status-manutencao', error?.message || 'Erro ao salvar agendamento.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível salvar o agendamento.', { title: 'Erro' });
+    } finally {
+        salvandoManutencaoAdmin = false;
+    }
+}
+
+async function ativarManutencaoAgoraAdmin() {
+    if (salvandoManutencaoAdmin || !window.materiaMaintenance?.save) return;
+    const confirmado = await confirmarAcao({
+        title: 'Ativar modo manutenção agora?',
+        message: 'A plataforma exibirá a tela de manutenção imediatamente para todos os visitantes e estudantes. Administradores continuarão com acesso normal.',
+        confirmLabel: 'Ativar manutenção',
+        tone: 'danger',
+    });
+    if (!confirmado) return;
+
+    let campos;
+    try {
+        campos = lerCamposManutencaoAdmin();
+    } catch (_) {
+        campos = {
+            maintenanceScheduledAt: null,
+            blockSimuladosHoursBefore: 0,
+            homeNoticeText: '',
+            maintenanceTitle: 'MATÉRIA EM MANUTENÇÃO',
+            maintenanceSubtitle: 'VOLTAMOS LOGO',
+            maintenanceFooter: 'agradecemos a compreensão',
+        };
+    }
+
+    salvandoManutencaoAdmin = true;
+    definirStatus('status-manutencao', 'Ativando modo manutenção...');
+    try {
+        const atualizado = await window.materiaMaintenance.save({
+            ...campos,
+            maintenanceActive: true,
+        });
+        estadoManutencaoAdmin = atualizado;
+        renderizarStatusManutencaoAdmin(atualizado);
+        definirStatus('status-manutencao', 'Modo manutenção ativado imediatamente.');
+        mostrarToast('warning', 'A plataforma agora está em modo manutenção para o público.', { title: 'Manutenção ativa' });
+        sincronizarManutencaoNoPortal();
+    } catch (error) {
+        console.error('Erro ao ativar manutenção:', error);
+        definirStatus('status-manutencao', error?.message || 'Erro ao ativar manutenção.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível ativar a manutenção.', { title: 'Erro' });
+    } finally {
+        salvandoManutencaoAdmin = false;
+    }
+}
+
+async function encerrarManutencaoAdmin() {
+    if (salvandoManutencaoAdmin || !window.materiaMaintenance?.save) return;
+    salvandoManutencaoAdmin = true;
+    definirStatus('status-manutencao', 'Encerrando manutenção e reabrindo plataforma...');
+    try {
+        const maintenanceTitle = (document.getElementById('adm-manut-titulo')?.value || '').trim() || 'MATÉRIA EM MANUTENÇÃO';
+        const maintenanceSubtitle = (document.getElementById('adm-manut-subtitulo')?.value || '').trim() || 'VOLTAMOS LOGO';
+        const maintenanceFooter = (document.getElementById('adm-manut-rodape')?.value || '').trim() || 'agradecemos a compreensão';
+        const atualizado = await window.materiaMaintenance.save({
+            maintenanceActive: false,
+            maintenanceScheduledAt: null,
+            blockSimuladosHoursBefore: 0,
+            homeNoticeText: '',
+            maintenanceTitle,
+            maintenanceSubtitle,
+            maintenanceFooter,
+        });
+        estadoManutencaoAdmin = atualizado;
+        renderizarStatusManutencaoAdmin(atualizado);
+        const dataHoraEl = document.getElementById('adm-manut-datahora');
+        const avisoEl = document.getElementById('adm-manut-aviso-inicio');
+        if (dataHoraEl) dataHoraEl.value = '';
+        if (avisoEl) avisoEl.value = '';
+        definirStatus('status-manutencao', 'Plataforma reaberta ao público e agendamento limpo.');
+        mostrarToast('success', 'A manutenção foi encerrada e a plataforma voltou ao normal.', { title: 'Plataforma online' });
+        sincronizarManutencaoNoPortal();
+    } catch (error) {
+        console.error('Erro ao encerrar manutenção:', error);
+        definirStatus('status-manutencao', error?.message || 'Erro ao encerrar manutenção.', 'error');
+        mostrarToast('error', error?.message || 'Não foi possível encerrar a manutenção.', { title: 'Erro' });
+    } finally {
+        salvandoManutencaoAdmin = false;
     }
 }

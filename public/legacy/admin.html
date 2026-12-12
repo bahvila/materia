@@ -18,6 +18,7 @@
     <button class="admin-nav-button" data-admin-section="cupons" onclick="navegarAdmin('cupons')">Cupons</button>
     <button class="admin-nav-button" data-admin-section="tags" onclick="navegarAdmin('tags')">Tags</button>
     <button class="admin-nav-button" data-admin-section="reportadas" onclick="navegarAdmin('reportadas')">Questões reportadas <span id="badge-admin-reportadas" class="admin-nav-badge" hidden>0</span></button>
+    <button class="admin-nav-button" data-admin-section="manutencao" onclick="navegarAdmin('manutencao')">Manutenção <span id="badge-admin-manutencao" class="admin-nav-badge" hidden>ON</span></button>
   </nav>
 
   <main>
@@ -243,9 +244,17 @@
       <div class="admin-two-columns">
         <article class="card-admin"><h3>Novo cupom</h3><div class="admin-form-grid two">
           <div><label>Código</label><input type="text" id="adm-cupom-codigo" maxlength="10" placeholder="Ex.: ANAC50" oninput="this.value=this.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase()"></div><div><label>Benefício</label><select id="adm-cupom-tipo" onchange="alternarCamposTipoCupomAdmin()"><option value="premium">Desbloquear Premium</option><option value="remover_premium">Remover Premium (voltar ao Grátis)</option></select></div>
-          <div><label>Limite de usuários</label><input type="number" id="adm-cupom-limite" min="1" placeholder="Ilimitado"></div><div><label>Expira após (dias)</label><input type="number" id="adm-cupom-cron1" min="1" placeholder="Sem prazo"></div>
+          <div><label>Limite total de usos</label><input type="number" id="adm-cupom-limite" min="1" placeholder="Ilimitado"></div><div><label>Expira após (dias)</label><input type="number" id="adm-cupom-cron1" min="1" placeholder="Sem prazo"></div>
           <div id="box-adm-cupom-cron2"><label>Dias de Premium</label><input type="number" id="adm-cupom-cron2" min="1" placeholder="Permanente"></div><div id="box-adm-cupom-porcentagem" style="display:none"><label>Desconto (%)</label><input type="number" id="adm-cupom-desconto" min="1" max="100" value="100"></div>
-        </div><button class="btn-marrom" onclick="salvarCupomAdmin()">Criar cupom</button><div id="status-cupom-admin" class="status-msg"></div></article>
+        </div>
+        <div class="admin-mode-config">
+          <label class="admin-toggle-option" for="adm-cupom-multi-uso">
+            <input type="checkbox" id="adm-cupom-multi-uso">
+            <span>Permitir vários usos pelo mesmo usuário</span>
+          </label>
+          <p class="card-description">Quando marcado, o mesmo usuário pode obter este cupom mais de uma vez, e cada obtenção conta como 1 uso no limite total.</p>
+        </div>
+        <button class="btn-marrom" onclick="salvarCupomAdmin()">Criar cupom</button><div id="status-cupom-admin" class="status-msg"></div></article>
         <article class="card-admin admin-list-card"><div class="card-heading-row"><div><p>Códigos</p><h3>Cupons cadastrados</h3></div><button class="admin-icon-button" onclick="carregarCuponsNoAdmin()">Atualizar</button></div><div id="lista-admin-cupons" class="admin-record-list">Carregando...</div></article>
       </div>
     </section>
@@ -353,6 +362,84 @@
               </div>
             </div>
             <div id="status-reportadas" class="status-msg" role="status"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section id="admin-page-manutencao" class="admin-page">
+      <div class="admin-page-heading">
+        <div>
+          <p>Sistema</p>
+          <h2>Modo manutenção</h2>
+          <span>Agende manutenções com aviso na tela inicial e bloqueio antecipado de novos simulados, ou ative imediatamente em caso de urgência. Administradores sempre mantêm acesso total.</span>
+        </div>
+        <button type="button" class="admin-secondary-button" onclick="carregarManutencaoAdmin()">Atualizar status</button>
+      </div>
+
+      <div id="adm-manut-status-card" class="admin-maint-status-banner is-normal">
+        <div>
+          <span id="adm-manut-status-pill" class="admin-maint-status-pill">Plataforma normal</span>
+          <p id="adm-manut-status-desc">Nenhuma manutenção ativa ou agendada no momento.</p>
+        </div>
+      </div>
+
+      <div class="admin-two-columns">
+        <article class="card-admin">
+          <div class="card-heading-row">
+            <div><p>Agendamento</p><h3>Configurar manutenção programada</h3></div>
+          </div>
+
+          <div class="admin-form-grid two">
+            <div>
+              <label for="adm-manut-datahora">Dia e hora da manutenção</label>
+              <input type="datetime-local" id="adm-manut-datahora">
+            </div>
+            <div>
+              <label for="adm-manut-horas-antes">Bloquear novos simulados (horas antes)</label>
+              <input type="number" id="adm-manut-horas-antes" min="0" max="168" value="2" placeholder="Ex.: 2">
+            </div>
+          </div>
+          <p class="card-description">Quem já estiver fazendo um simulado em andamento poderá concluir normalmente. Apenas administradores conseguem iniciar novos simulados durante o bloqueio.</p>
+
+          <label for="adm-manut-aviso-inicio">Texto do aviso na tela inicial (faixa cinza)</label>
+          <textarea id="adm-manut-aviso-inicio" rows="5" maxlength="2000" placeholder="Ex.: A plataforma Matéria passará por manutenção programada no dia 15/12 às 22h para atualizações. O início de novos simulados será pausado 2 horas antes."></textarea>
+          <p class="card-description">Exibido em uma faixa cinza de ponta a ponta abaixo da caixa principal da tela Início (e de forma compacta no topo de Meus simulados). Deixe vazio se não quiser exibir a faixa cinza.</p>
+
+          <details class="admin-filters">
+            <summary>Personalizar textos da tela de manutenção (opcional)</summary>
+            <label for="adm-manut-titulo">Título principal</label>
+            <input type="text" id="adm-manut-titulo" maxlength="120" value="MATÉRIA EM MANUTENÇÃO" oninput="atualizarPreviewTelaManutencao()">
+            <label for="adm-manut-subtitulo">Subtítulo</label>
+            <input type="text" id="adm-manut-subtitulo" maxlength="120" value="VOLTAMOS LOGO" oninput="atualizarPreviewTelaManutencao()">
+            <label for="adm-manut-rodape">Mensagem inferior</label>
+            <input type="text" id="adm-manut-rodape" maxlength="240" value="agradecemos a compreensão" oninput="atualizarPreviewTelaManutencao()">
+          </details>
+
+          <button type="button" id="btn-adm-manut-agendar" class="btn-marrom" onclick="salvarAgendamentoManutencaoAdmin()">Salvar agendamento e aviso</button>
+          <div id="status-manutencao" class="status-msg" role="status"></div>
+        </article>
+
+        <article class="card-admin admin-list-card">
+          <div class="card-heading-row">
+            <div><p>Controle imediato</p><h3>Ações rápidas e prévia</h3></div>
+          </div>
+
+          <div class="admin-maint-quick-actions">
+            <button type="button" id="btn-adm-manut-ativar-agora" class="admin-danger-button admin-maint-full-btn" onclick="ativarManutencaoAgoraAdmin()">Ativar modo manutenção agora</button>
+            <button type="button" id="btn-adm-manut-encerrar" class="admin-secondary-button admin-maint-full-btn" onclick="encerrarManutencaoAdmin()">Encerrar manutenção / limpar agendamento</button>
+          </div>
+          <p class="card-description">A manutenção só é encerrada quando você clicar no botão acima — assim você pode testar tudo com sua conta de administrador antes de reabrir ao público.</p>
+
+          <div class="admin-maint-preview-wrap">
+            <span class="admin-maint-preview-label">Prévia da tela exibida aos estudantes</span>
+            <div class="admin-maint-preview">
+              <div class="admin-maint-preview__logo">
+                <img src="/assets/icone-materia-marrom.png" alt="Matéria">
+              </div>
+              <strong id="adm-manut-preview-titulo">MATÉRIA<br>EM MANUTENÇÃO</strong>
+              <span id="adm-manut-preview-subtitulo">VOLTAMOS LOGO</span>
+              <small id="adm-manut-preview-rodape">agradecemos a compreensão</small>
+            </div>
           </div>
         </article>
       </div>

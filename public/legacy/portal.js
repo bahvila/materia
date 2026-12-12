@@ -25,6 +25,233 @@
         }
         window.usuarioEhPremium = usuarioEhPremium;
 
+        function usuarioEhAdmin() {
+            return ['admin', 'super_admin'].includes(perfilFirestore.tipoUsuario);
+        }
+
+        let estadoManutencao = null;
+        let offsetRelogioManutencaoMs = 0;
+
+        function agoraServidorManutencaoMs() {
+            return Date.now() + offsetRelogioManutencaoMs;
+        }
+
+        function formatarDataHoraManutencao(iso) {
+            if (!iso) return '';
+            const data = new Date(iso);
+            if (Number.isNaN(data.getTime())) return '';
+            const dia = data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return `${dia} às ${hora}`;
+        }
+
+        function avaliarEstadoManutencaoAtual() {
+            if (!estadoManutencao) {
+                return {
+                    inMaintenance: false,
+                    simuladosBlocked: false,
+                    hasScheduled: false,
+                    hasHomeNotice: false,
+                    scheduledAt: null,
+                    blockStartsAt: null,
+                    hoursBefore: 0,
+                    homeNoticeText: '',
+                    title: 'MATÉRIA EM MANUTENÇÃO',
+                    subtitle: 'VOLTAMOS LOGO',
+                    footer: 'agradecemos a compreensão',
+                };
+            }
+            const now = agoraServidorManutencaoMs();
+            const scheduledAt = estadoManutencao.maintenance_scheduled_at || null;
+            const scheduledMs = scheduledAt ? Date.parse(scheduledAt) : NaN;
+            const hasScheduled = Number.isFinite(scheduledMs);
+            const hoursBefore = Math.max(0, Number(estadoManutencao.block_simulados_hours_before) || 0);
+            const blockStartsMs = hasScheduled ? scheduledMs - hoursBefore * 3600000 : NaN;
+            const inMaintenance = estadoManutencao.maintenance_active === true || (hasScheduled && now >= scheduledMs);
+            const simuladosBlocked = inMaintenance || (hasScheduled && hoursBefore > 0 && now >= blockStartsMs);
+            const homeNoticeText = String(estadoManutencao.home_notice_text || '').trim();
+            const hasHomeNotice = Boolean(homeNoticeText) && (hasScheduled || inMaintenance);
+            return {
+                inMaintenance,
+                simuladosBlocked,
+                hasScheduled,
+                hasHomeNotice,
+                scheduledAt: hasScheduled ? scheduledAt : null,
+                blockStartsAt: Number.isFinite(blockStartsMs) ? new Date(blockStartsMs).toISOString() : null,
+                hoursBefore,
+                homeNoticeText,
+                title: String(estadoManutencao.maintenance_title || 'MATÉRIA EM MANUTENÇÃO').trim() || 'MATÉRIA EM MANUTENÇÃO',
+                subtitle: String(estadoManutencao.maintenance_subtitle || 'VOLTAMOS LOGO').trim() || 'VOLTAMOS LOGO',
+                footer: String(estadoManutencao.maintenance_footer || 'agradecemos a compreensão').trim() || 'agradecemos a compreensão',
+            };
+        }
+
+        function novosSimuladosBloqueadosPorManutencao() {
+            if (usuarioEhAdmin()) return false;
+            return avaliarEstadoManutencaoAtual().simuladosBlocked;
+        }
+
+        function avisarBloqueioManutencaoSimulado() {
+            const info = avaliarEstadoManutencaoAtual();
+            const quando = formatarDataHoraManutencao(info.scheduledAt);
+            const msg = quando
+                ? `Novos simulados estão temporariamente pausados porque a plataforma entrará em manutenção em ${quando}.`
+                : 'Novos simulados estão temporariamente pausados devido à manutenção da plataforma.';
+            mostrarToast('warning', msg, { title: 'Manutenção programada', duration: 7500 });
+        }
+
+        function formatarTituloManutencao(titulo) {
+            const limpo = String(titulo || 'MATÉRIA EM MANUTENÇÃO').trim();
+            if (/^MAT[ÉE]RIA\s+EM\s+MANUTEN[ÇC][ÃA]O$/i.test(limpo)) {
+                return 'MATÉRIA\nEM MANUTENÇÃO';
+            }
+            return limpo;
+        }
+
+        function aplicarEstadoManutencaoNaInterface() {
+            const info = avaliarEstadoManutencaoAtual();
+            const ehAdmin = usuarioEhAdmin();
+
+            // 1. Faixa cinza de ponta a ponta na tela Início
+            const homeBand = document.getElementById('home-maintenance-notice');
+            const homeContent = document.getElementById('home-maintenance-notice-content');
+            if (homeBand && homeContent) {
+                if (info.hasHomeNotice) {
+                    homeContent.replaceChildren();
+                    info.homeNoticeText
+                        .split(/\n+/)
+                        .map(linha => linha.trim())
+                        .filter(Boolean)
+                        .forEach(paragrafo => {
+                            const p = document.createElement('p');
+                            p.textContent = paragrafo;
+                            homeContent.appendChild(p);
+                        });
+                    homeBand.hidden = false;
+                } else {
+                    homeBand.hidden = true;
+                    homeContent.replaceChildren();
+                }
+            }
+
+            // 2. Faixa compacta no topo de Meus Simulados
+            const lobbyNotice = document.getElementById('lobby-maintenance-notice');
+            if (lobbyNotice) {
+                const mostrarNoLobby = info.simuladosBlocked || info.hasHomeNotice || info.hasScheduled;
+                if (mostrarNoLobby) {
+                    lobbyNotice.replaceChildren();
+                    lobbyNotice.classList.toggle('is-blocked', info.simuladosBlocked);
+                    const titulo = document.createElement('strong');
+                    const corpo = document.createElement('span');
+                    const quando = formatarDataHoraManutencao(info.scheduledAt);
+                    if (info.inMaintenance) {
+                        titulo.textContent = 'Plataforma em manutenção';
+                        corpo.textContent = ehAdmin
+                            ? 'Modo manutenção ativo. Como administrador, você continua podendo iniciar simulados para testes.'
+                            : 'A plataforma está em manutenção no momento.';
+                    } else if (info.simuladosBlocked) {
+                        titulo.textContent = quando
+                            ? `Novos simulados pausados — manutenção em ${quando}`
+                            : 'Novos simulados temporariamente pausados para manutenção';
+                        corpo.textContent = ehAdmin
+                            ? 'Apenas administradores podem iniciar novos simulados neste período. Estudantes com simulado em andamento conseguem concluir normalmente.'
+                            : 'Quem já está com um simulado em andamento pode concluir normalmente. Novos simulados voltarão após a manutenção.';
+                    } else {
+                        titulo.textContent = quando
+                            ? `Aviso de manutenção programada (${quando})`
+                            : 'Aviso de manutenção programada';
+                        corpo.textContent = info.homeNoticeText || (
+                            info.hoursBefore > 0
+                                ? `O início de novos simulados será pausado ${info.hoursBefore}h antes do horário da manutenção.`
+                                : 'A plataforma passará por manutenção programada em breve.'
+                        );
+                    }
+                    lobbyNotice.append(titulo, corpo);
+                    lobbyNotice.hidden = false;
+                } else {
+                    lobbyNotice.hidden = true;
+                    lobbyNotice.replaceChildren();
+                }
+            }
+
+            // 3. Banner no topo visível apenas para administradores
+            const adminBanner = document.getElementById('admin-maintenance-banner');
+            const adminBannerText = document.getElementById('admin-maintenance-banner-text');
+            if (adminBanner && adminBannerText) {
+                if (ehAdmin && (info.inMaintenance || info.simuladosBlocked)) {
+                    const quando = formatarDataHoraManutencao(info.scheduledAt);
+                    adminBannerText.textContent = info.inMaintenance
+                        ? 'Modo manutenção ATIVO — somente administradores conseguem navegar na plataforma.'
+                        : `Bloqueio pré-manutenção ATIVO${quando ? ` (manutenção em ${quando})` : ''} — somente administradores podem iniciar novos simulados.`;
+                    adminBanner.hidden = false;
+                } else {
+                    adminBanner.hidden = true;
+                }
+            }
+
+            // 4. Tela full-screen de manutenção (bloqueia apenas não-admins)
+            const screen = document.getElementById('maintenance-screen');
+            if (screen) {
+                const bloquearTela = info.inMaintenance && !ehAdmin;
+                if (bloquearTela) {
+                    const titleEl = document.getElementById('maintenance-screen-title');
+                    const subtitleEl = document.getElementById('maintenance-screen-subtitle');
+                    const footerEl = document.getElementById('maintenance-screen-footer');
+                    if (titleEl) titleEl.textContent = formatarTituloManutencao(info.title);
+                    if (subtitleEl) subtitleEl.textContent = info.subtitle;
+                    if (footerEl) footerEl.textContent = info.footer;
+                    screen.hidden = false;
+                    document.body.classList.add('is-maintenance-locked');
+                } else {
+                    screen.hidden = true;
+                    document.body.classList.remove('is-maintenance-locked');
+                }
+            }
+        }
+
+        function abrirPainelManutencaoAdmin() {
+            if (!usuarioEhAdmin()) return;
+            mudarSeparador('administrador');
+            window.setTimeout(() => {
+                const frame = document.getElementById('admin-legacy-frame');
+                if (frame?.contentWindow?.navegarAdmin) {
+                    frame.contentWindow.navegarAdmin('manutencao');
+                }
+            }, 120);
+        }
+
+        async function carregarEstadoManutencao() {
+            if (!window.materiaMaintenance?.getStatus) return;
+            try {
+                const dados = await window.materiaMaintenance.getStatus();
+                if (dados && typeof dados === 'object') {
+                    estadoManutencao = dados;
+                    if (typeof dados.server_now_ms === 'number' && Number.isFinite(dados.server_now_ms)) {
+                        offsetRelogioManutencaoMs = dados.server_now_ms - Date.now();
+                    }
+                } else {
+                    estadoManutencao = null;
+                }
+                aplicarEstadoManutencaoNaInterface();
+            } catch (error) {
+                console.warn('Não foi possível consultar estado de manutenção:', error);
+            }
+        }
+        window.carregarEstadoManutencao = carregarEstadoManutencao;
+
+        if (!window.__portalMaintenancePollingBound) {
+            window.__portalMaintenancePollingBound = true;
+            window.setInterval(() => {
+                carregarEstadoManutencao();
+            }, 60000);
+            window.setInterval(() => {
+                if (estadoManutencao) aplicarEstadoManutencaoNaInterface();
+            }, 15000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') carregarEstadoManutencao();
+            });
+        }
+
         function urlIconeCadeado() {
             const linkCss = document.querySelector('link[data-legacy-page="portal"]');
             try {
@@ -218,6 +445,7 @@
             renderizarBibliotecaAluno();
             renderizarListaSimulados();
             renderizarSimuladosSalvosNoLobby();
+            aplicarEstadoManutencaoNaInterface();
         }
 
         async function atualizarDadosUsuarioNoFirestore(novosCampos) {
@@ -438,6 +666,7 @@
                 renderizarListaSimulados();
                 renderizarSimuladosSalvosNoLobby();
                 renderizarColunaHistorico();
+                aplicarEstadoManutencaoNaInterface();
             }
         });
 
@@ -2364,6 +2593,10 @@ let aguardandoEscolherApostilaParaCupom = false;
             exigirLoginPrimeiro(async () => {
                 const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
                 if (statusAndamento !== 'livre') return;
+                if (novosSimuladosBloqueadosPorManutencao()) {
+                    avisarBloqueioManutencaoSimulado();
+                    return;
+                }
 
                 document.getElementById('titulo-config-modal').innerText = simuladoAtivoNome;
                 
@@ -2464,6 +2697,11 @@ let aguardandoEscolherApostilaParaCupom = false;
         async function iniciarExecucaoSimulado(modo) {
             const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
             if (statusAndamento !== 'livre') return;
+            if (novosSimuladosBloqueadosPorManutencao()) {
+                fecharModal('modal-config-simulado');
+                avisarBloqueioManutencaoSimulado();
+                return;
+            }
             if (modo === 'personalizado' && simuladoAtivoMetadata.incluirModoPersonalizado === false) {
                 return;
             }
@@ -2937,6 +3175,10 @@ let aguardandoEscolherApostilaParaCupom = false;
         async function refazerMesmoSimulado() {
             const statusAndamento = await verificarOuRetomarSimuladoEmAndamento(simuladoAtivoId);
             if (statusAndamento !== 'livre') return;
+            if (novosSimuladosBloqueadosPorManutencao()) {
+                avisarBloqueioManutencaoSimulado();
+                return;
+            }
             if (!usuarioTemAcessoIlimitadoSimulados()) {
                 const cota = obterCotaSimuladosAtual({ persistirSeRenovou: true });
                 if (cota.disponiveis <= 0) {
@@ -3081,8 +3323,10 @@ let aguardandoEscolherApostilaParaCupom = false;
 
 
         // Inicialização Unificada
+        carregarEstadoManutencao();
         window.addEventListener('DOMContentLoaded', () => {
             carregarApostilasDoFirebase();
             carregarSimuladosDoFirebase();
+            carregarEstadoManutencao();
         });
         // Routing is managed by src/legacy/portalNavigation.js.

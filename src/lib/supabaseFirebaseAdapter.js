@@ -831,6 +831,37 @@ export function installSupabaseFirebaseAdapter() {
       return data || { ok: true }
     },
   }
+  window.materiaMaintenance = {
+    async getStatus() {
+      const { data, error } = await supabase.rpc('get_maintenance_status')
+      if (error) {
+        if (/get_maintenance_status/i.test(error.message || '')) return null
+        throw error
+      }
+      return data || null
+    },
+    async save({
+      maintenanceActive = false,
+      maintenanceScheduledAt = null,
+      blockSimuladosHoursBefore = 0,
+      homeNoticeText = '',
+      maintenanceTitle = 'MATÉRIA EM MANUTENÇÃO',
+      maintenanceSubtitle = 'VOLTAMOS LOGO',
+      maintenanceFooter = 'agradecemos a compreensão',
+    } = {}) {
+      const { data, error } = await supabase.rpc('admin_save_maintenance_settings', {
+        p_maintenance_active: Boolean(maintenanceActive),
+        p_maintenance_scheduled_at: maintenanceScheduledAt || null,
+        p_block_simulados_hours_before: Math.max(0, Math.min(168, Number(blockSimuladosHoursBefore) || 0)),
+        p_home_notice_text: String(homeNoticeText || ''),
+        p_maintenance_title: String(maintenanceTitle || 'MATÉRIA EM MANUTENÇÃO'),
+        p_maintenance_subtitle: String(maintenanceSubtitle || 'VOLTAMOS LOGO'),
+        p_maintenance_footer: String(maintenanceFooter || 'agradecemos a compreensão'),
+      })
+      throwIfError(error)
+      return data || null
+    },
+  }
   window.materiaContent = { simuladoColumns: SIMULADO_COLUMNS, questions: storedQuestions }
   return true
 }

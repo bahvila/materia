@@ -173,3 +173,22 @@ textarea { resize: vertical; }
 @media (max-width: 900px) {
     .admin-reports-layout { grid-template-columns: 1fr; }
 }
+.admin-maint-status-banner { margin-bottom: 18px; padding: 15px 18px; border-radius: 14px; border: 1.5px solid #d9d0cb; background: #fff; }
+.admin-maint-status-banner p { margin: 6px 0 0; font-size: 13px; color: #54433b; line-height: 1.45; }
+.admin-maint-status-pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: #e8f3ec; color: #1f6a3a; }
+.admin-maint-status-banner.is-notice { border-color: #d6c3a5; background: #fdfaf5; }
+.admin-maint-status-banner.is-notice .admin-maint-status-pill { background: #f4e6c9; color: #7c5210; }
+.admin-maint-status-banner.is-preblock { border-color: #e2b4b2; background: #fdf6f5; }
+.admin-maint-status-banner.is-preblock .admin-maint-status-pill { background: #f6d4d2; color: #9c2420; }
+.admin-maint-status-banner.is-maintenance { border-color: #c9302c; background: #fdf2f2; }
+.admin-maint-status-banner.is-maintenance .admin-maint-status-pill { background: #c9302c; color: #fff; }
+.admin-maint-quick-actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.admin-maint-full-btn { width: 100%; padding: 12px 14px; font-size: 13.5px; border-radius: 9px; }
+.admin-maint-preview-wrap { margin-top: 18px; }
+.admin-maint-preview-label { display: block; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; color: #78665e; text-transform: uppercase; letter-spacing: .06em; }
+.admin-maint-preview { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px 20px; border-radius: 14px; background: #5c4a42; color: #fff; }
+.admin-maint-preview__logo { width: 64px; height: 64px; border-radius: 15px; background: #fff; padding: 9px; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; }
+.admin-maint-preview__logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.admin-maint-preview strong { font-size: 20px; font-weight: 400; line-height: 1.18; letter-spacing: .03em; white-space: pre-line; margin-bottom: 6px; }
+.admin-maint-preview span { font-size: 12px; font-weight: 300; letter-spacing: .05em; opacity: .94; }
+.admin-maint-preview small { margin-top: 24px; font-size: 11.5px; font-weight: 300; opacity: .9; }
