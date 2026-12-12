@@ -860,17 +860,46 @@
         }
 
         .modal-alerta-branca {
-            background: #FFFFFF; color: #111; border-radius: 20px; padding: 40px;
+            background: #FFFFFF; color: #111; border-radius: 20px; padding: 36px 34px 32px;
             max-width: 500px; width: 100%; text-align: center; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
         }
-        .modal-alerta-branca h3 { font-size: 22px; margin: 0 0 30px 0; font-weight: 800; line-height: 1.4; }
-        .botoes-alerta { display: flex; gap: 20px; justify-content: center; }
-        .btn-texto-vermelho { background: transparent; color: #E81123; font-weight: 800; font-size: 18px; border: none; cursor: pointer; padding: 10px 20px; }
-        .btn-texto-neutro { background: transparent; color: #46352E; font-weight: 800; font-size: 18px; border: none; cursor: pointer; padding: 10px 20px; }
-        .btn-fundo-verde { background: #5CB85C; color: #FFF; font-weight: 800; font-size: 18px; border: none; border-radius: 10px; cursor: pointer; padding: 12px 40px; }
-        .btn-fundo-vermelho { background: #B53C36; color: #FFF; font-weight: 800; font-size: 18px; border: none; border-radius: 10px; cursor: pointer; padding: 12px 40px; }
-        .btn-fundo-vermelho { background: #E81123; color: #FFF; font-weight: 800; font-size: 18px; border: none; border-radius: 10px; cursor: pointer; padding: 12px 40px; }
-        .btn-texto-verde { background: transparent; color: #5CB85C; font-weight: 800; font-size: 18px; border: none; cursor: pointer; padding: 10px 20px; }
+        .modal-alerta-branca h3 { font-size: 22px; margin: 0 0 28px 0; font-weight: 800; line-height: 1.4; color: #2c1f1a; }
+        .botoes-alerta { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+        .btn-texto-vermelho,
+        .btn-texto-neutro {
+            background: #FFFFFF;
+            color: var(--marrom-header);
+            border: 1.5px solid var(--marrom-header);
+            border-radius: 14px;
+            font-weight: 800;
+            font-size: 16px;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            padding: 13px 26px;
+            min-width: 156px;
+            transition: background-color 0.15s, transform 0.15s;
+        }
+        .btn-texto-vermelho:hover,
+        .btn-texto-neutro:hover { background: #f5efec; }
+        .btn-fundo-verde,
+        .btn-fundo-vermelho,
+        .btn-texto-verde {
+            background: var(--marrom-header);
+            color: #FFFFFF;
+            border: 1.5px solid var(--marrom-header);
+            border-radius: 14px;
+            font-weight: 800;
+            font-size: 16px;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            padding: 13px 26px;
+            min-width: 156px;
+            transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+        }
+        .btn-fundo-verde:hover,
+        .btn-fundo-vermelho:hover,
+        .btn-texto-verde:hover { background: var(--marrom-escuro); border-color: var(--marrom-escuro); }
+        .botoes-alerta button:focus-visible { outline: 3px solid rgba(70, 53, 46, 0.35); outline-offset: 2px; }
 
         /* =========================================================
            6. TELA DE EXECUÇÃO DA PROVA
@@ -1032,7 +1061,7 @@
             box-shadow: 0 0 0 3px rgba(70, 53, 46, 0.1);
         }
         .report-textarea { resize: vertical; min-height: 62px; }
-        .modal-reportar-questao .botoes-alerta { gap: 28px; }
+        .modal-reportar-questao .botoes-alerta { gap: 16px; }
         .modal-reportar-questao .btn-texto-verde:disabled { opacity: 0.55; cursor: not-allowed; }
         @media (max-width: 700px) {
             .rodape-reportar-prova { margin-top: 18px; }

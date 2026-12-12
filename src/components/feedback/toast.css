@@ -158,16 +158,16 @@
   font-weight: 800;
 }
 
-.materia-confirm__mark--danger { background: #f9e8e6; color: #a93632; }
+.materia-confirm__mark--danger { background: #f3ebe7; color: #46352e; }
 .materia-confirm__content h2 { margin: 0 0 8px; font-family: Georgia, serif; font-size: 24px; }
 .materia-confirm__content p { margin: 0; color: #6d5a52; font-size: 14px; line-height: 1.55; }
-.materia-confirm__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
-.materia-confirm__actions button { min-width: 112px; padding: 11px 18px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 750; }
-.materia-confirm__cancel { border: 1px solid #d8cbc5; background: #fff; color: #4b342b; }
-.materia-confirm__accept { border: 1px solid #4b342b; background: #4b342b; color: #fff; }
-.materia-confirm__accept--danger { border-color: #a93632; background: #a93632; }
+.materia-confirm__actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 26px; }
+.materia-confirm__actions button { min-width: 124px; padding: 11px 20px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 800; transition: background-color .15s, border-color .15s; }
+.materia-confirm__cancel { border: 1.5px solid #46352e; background: #fff; color: #46352e; }
+.materia-confirm__accept { border: 1.5px solid #46352e; background: #46352e; color: #fff; }
+.materia-confirm__accept--danger { border-color: #46352e; background: #46352e; }
 .materia-confirm__cancel:hover { background: #f5efec; }
-.materia-confirm__accept:hover { filter: brightness(.93); }
+.materia-confirm__accept:hover { background: #2c1f1a; border-color: #2c1f1a; }
 
 @keyframes materia-confirm-backdrop-in { from { opacity: 0; } }
 @keyframes materia-confirm-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
