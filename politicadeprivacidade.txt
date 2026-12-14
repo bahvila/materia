@@ -1,0 +1,90 @@
+POLÍTICA DE PRIVACIDADE — PLATAFORMA MATÉRIA
+Última atualização: 13 de dezembro de 2026
+
+A sua privacidade é prioridade para nós. Esta Política de Privacidade explica de forma transparente como a plataforma Matéria (materiaedu.com), sob responsabilidade de Guilherme Avila de Campos, residente em Florianópolis/SC ("Controlador"), coleta, utiliza, armazena e protege os dados pessoais de seus usuários, em total conformidade com a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD) e o Marco Civil da Internet (Lei nº 12.965/2014).
+
+1. Dados Pessoais Coletados e Finalidades
+Coletamos apenas os dados estritamente necessários para o funcionamento seguro da plataforma, entrega dos simulados e processamento das assinaturas:
+
+1.1. Dados de Cadastro e Autenticação (via Login com Google):
+
+Dados coletados: Nome completo, endereço de e-mail e foto de perfil vinculados à sua conta Google, além do identificador único de autenticação.
+
+Finalidade: Criar e gerenciar sua conta na plataforma, autenticar seu acesso e enviar comunicações essenciais sobre sua assinatura ou suporte.
+
+Base Legal (LGPD): Execução de contrato ou de procedimentos preliminares (Art. 7º, V).
+
+1.2. Dados de Faturamento e Pagamento (via Stripe):
+
+Dados coletados: CPF, nome completo, e-mail e dados de cobrança solicitados no momento da contratação de planos pagos. Nota: A Matéria não coleta nem armazena números de cartão de crédito ou códigos de segurança (CVV); esses dados são processados diretamente em ambiente criptografado pelo gateway Stripe.
+
+Finalidade: Processar o pagamento das assinaturas (Mensal ou Semestral), prevenir fraudes financeiras e emitir comprovantes ou documentos fiscais.
+
+Base Legal (LGPD): Execução de contrato (Art. 7º, V) e cumprimento de obrigação legal/regulatória fiscal (Art. 7º, II).
+
+1.3. Dados de Desempenho Educacional e Uso da Plataforma:
+
+Dados coletados: Respostas enviadas nos simulados, histórico de questões resolvidas, métricas de acerto/erro, saldo de simulados disponíveis e registros de acesso (endereço IP, data e hora de login, tipo de navegador).
+
+Finalidade: Exibir seu histórico de estudos e desempenho (nos planos pagos), controlar o cronômetro de recarga do Plano Grátis, garantir a segurança da conta e cumprir o dever legal de guarda de registros de acesso previsto no Marco Civil da Internet.
+
+Base Legal (LGPD): Execução de contrato (Art. 7º, V) e cumprimento de obrigação legal (Art. 7º, II).
+
+1.4. Dados de Navegação e Analytics (Google Analytics):
+
+Dados coletados: Páginas acessadas, tempo de permanência, interações na interface, tipo de dispositivo e dados anonimizados/agregados de tráfego por meio de cookies do Google Analytics.
+
+Finalidade: Compreender o uso da plataforma, corrigir falhas técnicas e aprimorar a experiência de estudo.
+
+Base Legal (LGPD): Legítimo interesse do Controlador (Art. 7º, IX) e consentimento para cookies não estritamente necessários, quando aplicável.
+
+2. Público-Alvo (Restrição a Menores de 18 Anos)
+A plataforma Matéria destina-se exclusivamente a usuários maiores de 18 (dezoito) anos. Não coletamos intencionalmente dados pessoais de crianças ou adolescentes. Caso identifiquemos o cadastro de um menor de 18 anos, a conta será encerrada e os respectivos dados pessoais serão eliminados de nossos servidores, ressalvadas as hipóteses legais de guarda obrigatória.
+
+3. Compartilhamento de Dados com Terceiros
+A Matéria não vende, aluga ou comercializa dados pessoais de seus usuários. O compartilhamento ocorre exclusivamente com provedores tecnológicos essenciais para a operação do serviço, todos submetidos a rigorosos padrões de segurança da informação:
+
+Google (Authentication e Google Analytics): Para login seguro via conta Google e análise estatística de tráfego;
+
+Stripe: Para processamento seguro dos pagamentos e gestão financeira das assinaturas;
+
+Provedores de Infraestrutura em Nuvem (Cloudflare e Firebase): Para hospedagem, proteção contra ataques cibernéticos, armazenamento do banco de dados e autenticação;
+
+Autoridades Públicas: Mediante requisição judicial ou obrigação legal/fiscal aplicável.
+
+4. Transferência Internacional de Dados
+Os servidores dos provedores de infraestrutura e tecnologia utilizados pela Matéria (como Google, Stripe, Firebase e Cloudflare) podem estar localizados fora do Brasil, especialmente nos Estados Unidos. Nesses casos, garantimos que o tratamento observa as exigências do Art. 33 da LGPD, ocorrendo apenas com empresas que adotam cláusulas contratuais padrão e certificações internacionais de proteção de dados.
+
+5. Armazenamento, Segurança e Prazo de Retenção
+5.1. Medidas de Segurança: Adotamos controles técnicos e administrativos para proteger seus dados contra acessos não autorizados, vazamentos ou destruição, incluindo comunicação criptografada via protocolo HTTPS/TLS, regras restritivas de acesso ao banco de dados e autenticação delegada ao Google.
+
+5.2. Tempo de Retenção: Seus dados pessoais permanecem armazenados enquanto sua conta estiver ativa. Caso você solicite a exclusão da conta, seus dados cadastrais e de desempenho serão eliminados, mantendo-se apenas as informações estritamente exigidas por lei — como registros de acesso por 6 meses (Art. 15 do Marco Civil da Internet) e documentos fiscais/transacionais pelo prazo legal tributário (5 anos).
+
+6. Direitos do Titular de Dados (LGPD)
+Em conformidade com o Art. 18 da LGPD, você pode solicitar a qualquer momento, de forma gratuita:
+
+Confirmação da existência de tratamento e acesso aos seus dados pessoais;
+
+Correção de dados incompletos, inexatos ou desatualizados;
+
+Anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos;
+
+Portabilidade dos dados a outro fornecedor de serviço, mediante requisição expressa;
+
+Eliminação dos dados pessoais tratados com base no consentimento;
+
+Informação sobre as entidades públicas e privadas com as quais realizamos uso compartilhado de dados;
+
+Revogação do consentimento, quando aplicável.
+
+7. Cookies e Tecnologias de Rastreamento
+Utilizamos cookies estritamente necessários para manter sua sessão autenticada e cookies analíticos (Google Analytics) para medir o desempenho da plataforma. Você pode gerenciar ou bloquear cookies diretamente nas configurações do seu navegador, ciente de que a desativação de cookies essenciais pode impedir o login na plataforma.
+
+8. Canal de Atendimento de Privacidade (LGPD) e Contato
+Para exercer qualquer um dos direitos previstos na LGPD, esclarecer dúvidas sobre esta Política ou solicitar formalmente os dados cadastrais completos do Controlador, envie um e-mail para o nosso canal oficial de atendimento:
+
+Controlador: Guilherme Avila de Campos (Florianópolis/SC)
+
+E-mail para assuntos de Privacidade e LGPD: suporte@materiaedu.com
+
+As solicitações serão respondidas dentro dos prazos estabelecidos pela legislação vigente.

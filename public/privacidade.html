@@ -3,28 +3,330 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Entenda como a Matéria usa seus dados para oferecer simulados, manter sua conta e processar assinaturas.">
-  <title>Privacidade e cookies | Matéria</title>
+  <meta name="theme-color" content="#2c1f1a">
+  <meta name="description" content="Política de Privacidade da plataforma Matéria (materiaedu.com) em conformidade com a LGPD e o Marco Civil da Internet.">
+  <title>Política de Privacidade | Matéria</title>
   <link rel="icon" type="image/png" sizes="512x512" href="assets/favicon.png?v=2">
   <link rel="apple-touch-icon" href="assets/favicon.png?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0; background: #f7f5f2; color: #382922; font: 1rem/1.65 system-ui, sans-serif; }
-    main { box-sizing: border-box; max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-    a { color: inherit; text-underline-offset: .2em; }
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f7f5f2;
+      color: #2c1f1a;
+      font: 1rem/1.7 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .legal-topbar {
+      background: #fff;
+      border-bottom: 1px solid #e4dad3;
+      padding: 14px 20px;
+    }
+    .legal-topbar-inner {
+      max-width: 52rem;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .legal-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #2c1f1a;
+      font-weight: 800;
+    }
+    .legal-brand img { height: 34px; width: auto; display: block; }
+    .legal-nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    .legal-nav a {
+      color: #49362e;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .legal-nav a:hover { text-decoration: underline; }
+    .legal-nav a[aria-current="page"] {
+      color: #2c1f1a;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    main {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    .legal-card {
+      background: #fff;
+      border: 1px solid #e4dad3;
+      border-radius: 16px;
+      padding: clamp(1.5rem, 4vw, 2.75rem);
+      box-shadow: 0 8px 28px rgba(44, 31, 26, 0.05);
+    }
+    .legal-eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7a6258;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3.2vw, 2.15rem);
+      line-height: 1.2;
+      color: #2c1f1a;
+    }
+    .legal-updated {
+      margin: 0 0 1.75rem;
+      font-size: 0.9rem;
+      color: #6f5a51;
+    }
+    h2 {
+      margin: 2rem 0 0.65rem;
+      font-size: 1.2rem;
+      line-height: 1.35;
+      color: #2c1f1a;
+      border-top: 1px solid #f0e8e2;
+      padding-top: 1.25rem;
+    }
+    h3 {
+      margin: 1.25rem 0 0.4rem;
+      font-size: 1.02rem;
+      color: #3f2d25;
+    }
+    p { margin: 0 0 0.85rem; color: #3a2a23; }
+    ul { margin: 0 0 1rem; padding-left: 1.35rem; color: #3a2a23; }
+    li { margin-bottom: 0.45rem; }
+    a { color: #49362e; text-underline-offset: 0.2em; }
+    .cookie-prefs-box {
+      margin-top: 2rem;
+      padding: 1.25rem 1.4rem;
+      border-radius: 12px;
+      background: #f8f5f1;
+      border: 1px solid #dfd3ca;
+    }
+    .cookie-prefs-box h2 {
+      margin: 0 0 0.45rem;
+      padding: 0;
+      border: 0;
+      font-size: 1.05rem;
+    }
+    .cookie-prefs-status {
+      font-size: 0.9rem;
+      color: #5c4840;
+      margin-bottom: 0.9rem;
+    }
+    .cookie-prefs-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cookie-btn {
+      appearance: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font: 600 0.88rem/1 'Inter', system-ui, sans-serif;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .cookie-btn-outline {
+      background: #fff;
+      color: #49362e;
+      border: 1.5px solid #49362e;
+    }
+    .cookie-btn-outline:hover { background: #f3ece6; }
+    .cookie-btn-solid {
+      background: #49362e;
+      color: #fff;
+      border: 1.5px solid #49362e;
+    }
+    .cookie-btn-solid:hover { background: #372822; }
+    .legal-footer {
+      max-width: 52rem;
+      margin: 1.5rem auto 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.875rem;
+      color: #6f5a51;
+    }
+    .legal-footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
+  <header class="legal-topbar">
+    <div class="legal-topbar-inner">
+      <a class="legal-brand" href="./">
+        <img src="assets/logotipo-materia.png" alt="Matéria edu">
+      </a>
+      <nav class="legal-nav" aria-label="Navegação legal">
+        <a href="./">← Voltar à plataforma</a>
+        <a href="privacidade.html" aria-current="page">Política de Privacidade</a>
+        <a href="termos.html">Termos de Uso</a>
+      </nav>
+    </div>
+  </header>
+
   <main>
-    <a href="./">← Voltar aos simulados</a>
-    <h1>Política de privacidade e cookies</h1>
-    <h2>Conta e estudos</h2>
-    <p>A Matéria usa os dados da sua conta, como nome e e-mail, para autenticar você, manter seu perfil e liberar seus materiais. Os simulados salvos, as respostas e os resultados são associados à conta para que você acompanhe seus estudos.</p>
-    <h2>Compras e assinaturas</h2>
-    <p>O pagamento acontece no Stripe, que recebe os dados necessários para processar a cobrança. A Matéria recebe informações sobre o pedido e o status do pagamento ou da assinatura para liberar o acesso. As assinaturas podem ser consultadas e canceladas em Gerenciar assinatura.</p>
-    <h2>Armazenamento no navegador</h2>
-    <p>O navegador guarda a sessão de acesso e o registro de leitura do aviso de privacidade. Você pode apagar esses dados nas configurações do navegador. Isso encerra a sessão local e faz o aviso aparecer novamente. O Stripe pode usar cookies próprios durante o pagamento, conforme sua política de privacidade.</p>
-    <h2>Serviços usados</h2>
-    <p>A plataforma usa Supabase para autenticação e dados, Stripe para pagamentos e serviços externos para carregar fontes e bibliotecas necessárias à interface.</p>
+    <article class="legal-card">
+      <p class="legal-eyebrow">Documentos Legais · Matéria</p>
+      <h1>Política de Privacidade — Plataforma Matéria</h1>
+      <p class="legal-updated">Última atualização: 13 de dezembro de 2026</p>
+
+      <p>A sua privacidade é prioridade para nós. Esta Política de Privacidade explica de forma transparente como a plataforma Matéria (<a href="https://materiaedu.com">materiaedu.com</a>), sob responsabilidade de Guilherme Avila de Campos, residente em Florianópolis/SC ("Controlador"), coleta, utiliza, armazena e protege os dados pessoais de seus usuários, em total conformidade com a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD) e o Marco Civil da Internet (Lei nº 12.965/2014).</p>
+
+      <h2>1. Dados Pessoais Coletados e Finalidades</h2>
+      <p>Coletamos apenas os dados estritamente necessários para o funcionamento seguro da plataforma, entrega dos simulados e processamento das assinaturas:</p>
+
+      <h3>1.1. Dados de Cadastro e Autenticação (via Login com Google)</h3>
+      <ul>
+        <li><strong>Dados coletados:</strong> Nome completo, endereço de e-mail e foto de perfil vinculados à sua conta Google, além do identificador único de autenticação.</li>
+        <li><strong>Finalidade:</strong> Criar e gerenciar sua conta na plataforma, autenticar seu acesso e enviar comunicações essenciais sobre sua assinatura ou suporte.</li>
+        <li><strong>Base Legal (LGPD):</strong> Execução de contrato ou de procedimentos preliminares (Art. 7º, V).</li>
+      </ul>
+
+      <h3>1.2. Dados de Faturamento e Pagamento (via Stripe)</h3>
+      <ul>
+        <li><strong>Dados coletados:</strong> CPF, nome completo, e-mail e dados de cobrança solicitados no momento da contratação de planos pagos. <em>Nota: A Matéria não coleta nem armazena números de cartão de crédito ou códigos de segurança (CVV); esses dados são processados diretamente em ambiente criptografado pelo gateway Stripe.</em></li>
+        <li><strong>Finalidade:</strong> Processar o pagamento das assinaturas (Mensal ou Semestral), prevenir fraudes financeiras e emitir comprovantes ou documentos fiscais.</li>
+        <li><strong>Base Legal (LGPD):</strong> Execução de contrato (Art. 7º, V) e cumprimento de obrigação legal/regulatória fiscal (Art. 7º, II).</li>
+      </ul>
+
+      <h3>1.3. Dados de Desempenho Educacional e Uso da Plataforma</h3>
+      <ul>
+        <li><strong>Dados coletados:</strong> Respostas enviadas nos simulados, histórico de questões resolvidas, métricas de acerto/erro, saldo de simulados disponíveis e registros de acesso (endereço IP, data e hora de login, tipo de navegador).</li>
+        <li><strong>Finalidade:</strong> Exibir seu histórico de estudos e desempenho (nos planos pagos), controlar o cronômetro de recarga do Plano Grátis, garantir a segurança da conta e cumprir o dever legal de guarda de registros de acesso previsto no Marco Civil da Internet.</li>
+        <li><strong>Base Legal (LGPD):</strong> Execução de contrato (Art. 7º, V) e cumprimento de obrigação legal (Art. 7º, II).</li>
+      </ul>
+
+      <h3>1.4. Dados de Navegação e Analytics (Google Analytics)</h3>
+      <ul>
+        <li><strong>Dados coletados:</strong> Páginas acessadas, tempo de permanência, interações na interface, tipo de dispositivo e dados anonimizados/agregados de tráfego por meio de cookies do Google Analytics.</li>
+        <li><strong>Finalidade:</strong> Compreender o uso da plataforma, corrigir falhas técnicas e aprimorar a experiência de estudo.</li>
+        <li><strong>Base Legal (LGPD):</strong> Legítimo interesse do Controlador (Art. 7º, IX) e consentimento para cookies não estritamente necessários, quando aplicável.</li>
+      </ul>
+
+      <h2>2. Público-Alvo (Restrição a Menores de 18 Anos)</h2>
+      <p>A plataforma Matéria destina-se exclusivamente a usuários maiores de 18 (dezoito) anos. Não coletamos intencionalmente dados pessoais de crianças ou adolescentes. Caso identifiquemos o cadastro de um menor de 18 anos, a conta será encerrada e os respectivos dados pessoais serão eliminados de nossos servidores, ressalvadas as hipóteses legais de guarda obrigatória.</p>
+
+      <h2>3. Compartilhamento de Dados com Terceiros</h2>
+      <p>A Matéria não vende, aluga ou comercializa dados pessoais de seus usuários. O compartilhamento ocorre exclusivamente com provedores tecnológicos essenciais para a operação do serviço, todos submetidos a rigorosos padrões de segurança da informação:</p>
+      <ul>
+        <li><strong>Google (Authentication e Google Analytics):</strong> Para login seguro via conta Google e análise estatística de tráfego;</li>
+        <li><strong>Stripe:</strong> Para processamento seguro dos pagamentos e gestão financeira das assinaturas;</li>
+        <li><strong>Provedores de Infraestrutura em Nuvem (Cloudflare e Firebase):</strong> Para hospedagem, proteção contra ataques cibernéticos, armazenamento do banco de dados e autenticação;</li>
+        <li><strong>Autoridades Públicas:</strong> Mediante requisição judicial ou obrigação legal/fiscal aplicável.</li>
+      </ul>
+
+      <h2>4. Transferência Internacional de Dados</h2>
+      <p>Os servidores dos provedores de infraestrutura e tecnologia utilizados pela Matéria (como Google, Stripe, Firebase e Cloudflare) podem estar localizados fora do Brasil, especialmente nos Estados Unidos. Nesses casos, garantimos que o tratamento observa as exigências do Art. 33 da LGPD, ocorrendo apenas com empresas que adotam cláusulas contratuais padrão e certificações internacionais de proteção de dados.</p>
+
+      <h2>5. Armazenamento, Segurança e Prazo de Retenção</h2>
+      <p><strong>5.1. Medidas de Segurança:</strong> Adotamos controles técnicos e administrativos para proteger seus dados contra acessos não autorizados, vazamentos ou destruição, incluindo comunicação criptografada via protocolo HTTPS/TLS, regras restritivas de acesso ao banco de dados e autenticação delegada ao Google.</p>
+      <p><strong>5.2. Tempo de Retenção:</strong> Seus dados pessoais permanecem armazenados enquanto sua conta estiver ativa. Caso você solicite a exclusão da conta, seus dados cadastrais e de desempenho serão eliminados, mantendo-se apenas as informações estritamente exigidas por lei — como registros de acesso por 6 meses (Art. 15 do Marco Civil da Internet) e documentos fiscais/transacionais pelo prazo legal tributário (5 anos).</p>
+
+      <h2>6. Direitos do Titular de Dados (LGPD)</h2>
+      <p>Em conformidade com o Art. 18 da LGPD, você pode solicitar a qualquer momento, de forma gratuita:</p>
+      <ul>
+        <li>Confirmação da existência de tratamento e acesso aos seus dados pessoais;</li>
+        <li>Correção de dados incompletos, inexatos ou desatualizados;</li>
+        <li>Anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos;</li>
+        <li>Portabilidade dos dados a outro fornecedor de serviço, mediante requisição expressa;</li>
+        <li>Eliminação dos dados pessoais tratados com base no consentimento;</li>
+        <li>Informação sobre as entidades públicas e privadas com as quais realizamos uso compartilhado de dados;</li>
+        <li>Revogação do consentimento, quando aplicável.</li>
+      </ul>
+
+      <h2>7. Cookies e Tecnologias de Rastreamento</h2>
+      <p>Utilizamos cookies estritamente necessários para manter sua sessão autenticada e cookies analíticos (Google Analytics) para medir o desempenho da plataforma. Você pode gerenciar ou bloquear cookies diretamente nas configurações do seu navegador ou abaixo, ciente de que a desativação de cookies essenciais pode impedir o login na plataforma.</p>
+
+      <section class="cookie-prefs-box" aria-label="Preferências de cookies">
+        <h2>Preferências de cookies neste navegador</h2>
+        <p id="cookie-prefs-status" class="cookie-prefs-status">Verificando sua preferência atual...</p>
+        <div class="cookie-prefs-actions">
+          <button type="button" id="btn-cookie-essential" class="cookie-btn cookie-btn-outline">Apenas essenciais</button>
+          <button type="button" id="btn-cookie-all" class="cookie-btn cookie-btn-solid">Aceitar todos</button>
+        </div>
+      </section>
+
+      <h2>8. Canal de Atendimento de Privacidade (LGPD) e Contato</h2>
+      <p>Para exercer qualquer um dos direitos previstos na LGPD, esclarecer dúvidas sobre esta Política ou solicitar formalmente os dados cadastrais completos do Controlador, envie um e-mail para o nosso canal oficial de atendimento:</p>
+      <ul>
+        <li><strong>Controlador:</strong> Guilherme Avila de Campos (Florianópolis/SC)</li>
+        <li><strong>E-mail para assuntos de Privacidade e LGPD:</strong> <a href="mailto:suporte@materiaedu.com">suporte@materiaedu.com</a></li>
+      </ul>
+      <p>As solicitações serão respondidas dentro dos prazos estabelecidos pela legislação vigente.</p>
+    </article>
+
+    <footer class="legal-footer">
+      <span>© Matéria · Todos os direitos reservados</span>
+      <div class="legal-footer-links">
+        <a href="privacidade.html">Política de Privacidade</a>
+        <a href="termos.html">Termos de Uso</a>
+      </div>
+    </footer>
   </main>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'materia.cookie-consent.v1';
+      var GA_ID = 'G-K5HFTY5P0C';
+      var statusEl = document.getElementById('cookie-prefs-status');
+
+      function clearGaCookies() {
+        var names = document.cookie.split(';').map(function (c) { return c.split('=')[0].trim(); })
+          .filter(function (n) { return n === '_ga' || n === '_gid' || n === '_gat' || n.indexOf('_ga_') === 0; });
+        var host = location.hostname;
+        var domains = ['', host, '.' + host];
+        var parts = host.split('.');
+        if (parts.length > 2) domains.push('.' + parts.slice(-2).join('.'));
+        names.forEach(function (name) {
+          domains.forEach(function (domain) {
+            var d = domain ? '; domain=' + domain : '';
+            document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d;
+          });
+        });
+      }
+
+      function renderStatus() {
+        var val = '';
+        try { val = localStorage.getItem(STORAGE_KEY) || ''; } catch (_) {}
+        if (!statusEl) return;
+        if (val === 'all') {
+          statusEl.textContent = 'Preferência atual: Todos os cookies aceitos (essenciais + Google Analytics).';
+        } else if (val === 'essential') {
+          statusEl.textContent = 'Preferência atual: Apenas cookies essenciais (Google Analytics desativado).';
+        } else {
+          statusEl.textContent = 'Preferência atual: Nenhuma escolha salva ainda (Google Analytics desativado até o aceite).';
+        }
+      }
+
+      function setChoice(choice) {
+        try { localStorage.setItem(STORAGE_KEY, choice); } catch (_) {}
+        if (choice === 'essential') {
+          window['ga-disable-' + GA_ID] = true;
+          clearGaCookies();
+        } else {
+          window['ga-disable-' + GA_ID] = false;
+        }
+        renderStatus();
+      }
+
+      document.getElementById('btn-cookie-essential')?.addEventListener('click', function () { setChoice('essential'); });
+      document.getElementById('btn-cookie-all')?.addEventListener('click', function () { setChoice('all'); });
+      renderStatus();
+    })();
+  </script>
 </body>
 </html>

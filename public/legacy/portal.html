@@ -410,7 +410,7 @@
                             <img src="/assets/icone-suporte.png" alt="" aria-hidden="true">
                             <span>para dúvidas e ajuda técnica, entre em contato com: <a href="mailto:suporte@materiaedu.com">suporte@materiaedu.com</a></span>
                         </div>
-                        <p class="sim-landing-footer-copy">Todos os direitos reservados · <a href="/privacidade.html">Privacidade e cookies</a></p>
+                        <p class="sim-landing-footer-copy">Todos os direitos reservados · <a href="/privacidade.html">Política de Privacidade</a> · <a href="/termos.html">Termos de Uso</a></p>
                     </footer>
                 </article>
             </div>
@@ -628,6 +628,7 @@
             <input id="input-profile-name" class="profile-name-input" type="text" maxlength="60" autocomplete="name">
             <p id="profile-email" class="profile-email"></p>
             <button class="profile-save-button" onclick="salvarPerfilUsuario()">Salvar alterações</button>
+            <button type="button" id="btn-solicitar-exclusao-conta" class="profile-delete-link" onclick="abrirFluxoExclusaoConta()">Solicitar exclusão da conta</button>
         </div>
     </div>
 
@@ -650,6 +651,55 @@
             <div class="botoes-alerta">
                 <button class="btn-texto-vermelho" onclick="fecharModal('modal-confirm-add')">NÃO</button>
                 <button class="btn-fundo-verde" onclick="confirmarAddSimulado()">SIM</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE PESQUISA E CONFIRMAÇÃO FINAL DE EXCLUSÃO DE CONTA -->
+    <div id="modal-excluir-conta" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-excluir-conta">
+        <div class="modal-alerta-branca modal-excluir-conta">
+            <h3 id="titulo-modal-excluir-conta">Por que você deseja excluir sua conta?</h3>
+            <p class="delete-account-subtitle">Marque um ou mais motivos abaixo. Esta ação é permanente e não pode ser desfeita.</p>
+            <div id="lista-motivos-exclusao" class="delete-account-reasons">
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Já atingi meu objetivo / Fui aprovado">
+                    <span>Já atingi meu objetivo / Fui aprovado</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Não estou usando a plataforma com frequência">
+                    <span>Não estou usando a plataforma com frequência</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="O plano pago está fora do meu orçamento no momento">
+                    <span>O plano pago está fora do meu orçamento no momento</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Faltam conteúdos, matérias ou simulados específicos que eu preciso">
+                    <span>Faltam conteúdos, matérias ou simulados específicos que eu preciso</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Achei a plataforma difícil de usar ou encontrei erros técnicos">
+                    <span>Achei a plataforma difícil de usar ou encontrei erros técnicos</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Vou estudar por outro método ou outra plataforma">
+                    <span>Vou estudar por outro método ou outra plataforma</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" name="motivo-exclusao" value="Preocupações com privacidade ou limpeza de dados">
+                    <span>Preocupações com privacidade ou limpeza de dados</span>
+                </label>
+                <label class="delete-reason-option">
+                    <input type="checkbox" id="chk-outro-motivo-exclusao" name="motivo-exclusao" value="Outro motivo" onchange="alternarCampoOutroMotivoExclusao()">
+                    <span>Outro motivo</span>
+                </label>
+                <div id="box-outro-motivo-exclusao" class="delete-other-box" hidden>
+                    <textarea id="textarea-outro-motivo-exclusao" class="report-textarea" rows="3" maxlength="1000" placeholder="Conte um pouco mais (opcional)..."></textarea>
+                </div>
+            </div>
+            <div class="botoes-alerta">
+                <button type="button" class="btn-texto-neutro" onclick="fecharModalExcluirConta()">Voltar</button>
+                <button type="button" id="btn-confirmar-excluir-conta" class="btn-fundo-vermelho" onclick="confirmarExclusaoConta()">Excluir conta</button>
             </div>
         </div>
     </div>

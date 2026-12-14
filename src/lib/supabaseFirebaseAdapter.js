@@ -893,6 +893,28 @@ export function installSupabaseFirebaseAdapter() {
       return data || null
     },
   }
+  window.materiaAccount = {
+    async deleteAccount({ motivos = [], detalhes = '' } = {}) {
+      const { data, error } = await supabase.functions.invoke('delete-account', {
+        body: { motivos, detalhes },
+      })
+      if (error) {
+        const detail = await error.context?.json?.().catch(() => null)
+        const status = error.context?.status
+        const message = status === 401
+          ? 'Sua sessão expirou. Entre novamente para excluir sua conta.'
+          : detail?.error || 'Não foi possível excluir sua conta agora. Tente novamente.'
+        throw new Error(message)
+      }
+      if (data?.error) throw new Error(data.error)
+      return data || { ok: true }
+    },
+    async listCancellations() {
+      const { data, error } = await supabase.rpc('admin_list_account_cancellations')
+      throwIfError(error)
+      return Array.isArray(data) ? data : []
+    },
+  }
   window.materiaContent = { simuladoColumns: SIMULADO_COLUMNS, questions: storedQuestions }
   return true
 }

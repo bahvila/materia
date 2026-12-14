@@ -2,7 +2,7 @@
         firebase.initializeApp({ provider: "supabase" });
         const db = firebase.firestore();
         const auth = firebase.auth();
-        const adminSections = ['simulados', 'pagina', 'cupons', 'tags', 'reportadas', 'manutencao'];
+        const adminSections = ['simulados', 'pagina', 'cupons', 'tags', 'reportadas', 'manutencao', 'cancelamentos'];
         const camposTaxonomia = ['dificuldade', 'assunto', 'subsecao', 'secao', 'capitulo', 'modulo', 'bloco'];
         const camposMultiplos = new Set(['bloco']);
         const COR_CARD_PADRAO = '#604b42';
@@ -65,7 +65,7 @@
 
         function secaoAdminAtual() {
             try {
-                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas|manutencao)/);
+                const parentMatch = (window.parent.portalCurrentRoute?.() || window.parent.location.pathname).match(/^\/administrador\/(simulados|pagina|cupons|tags|reportadas|manutencao|cancelamentos)/);
                 if (parentMatch) return parentMatch[1];
             } catch (_) { /* iframe isolado: usa a query local */ }
             const querySection = new URLSearchParams((window.portalCurrentRoute?.() || window.location.search).split('?').pop()).get('section');
@@ -82,6 +82,7 @@
             if (target === 'pagina') atualizarSelectSimuladosPagina();
             if (target === 'reportadas') carregarQuestoesReportadasAdmin();
             if (target === 'manutencao') carregarManutencaoAdmin();
+            if (target === 'cancelamentos') carregarCancelamentosAdmin();
             if (updateAddress && window.parent === window) {
                 window.history.pushState({}, '', window.portalRouteUrl(`/admin?section=${target}`));
             } else if (updateAddress) {
@@ -150,6 +151,7 @@
                 carregarTagsFormularioAdmin('simulado');
                 carregarQuestoesReportadasAdmin();
                 carregarManutencaoAdmin();
+                carregarCancelamentosAdmin();
             } else {
                 boxLogin.style.display = 'flex';
                 boxLogado.style.display = 'none';
@@ -2300,5 +2302,108 @@ async function encerrarManutencaoAdmin() {
         mostrarToast('error', error?.message || 'Não foi possível encerrar a manutenção.', { title: 'Erro' });
     } finally {
         salvandoManutencaoAdmin = false;
+    }
+}
+
+/* =========================================================
+   CANCELAMENTOS DE CONTA (HISTÓRICO DE EXCLUSÕES E MOTIVOS)
+   ========================================================= */
+async function carregarCancelamentosAdmin() {
+    const listEl = document.getElementById('lista-admin-cancelamentos');
+    const resumoEl = document.getElementById('adm-canc-resumo-motivos');
+    const totalEl = document.getElementById('adm-canc-total');
+    if (listEl) listEl.textContent = 'Carregando...';
+
+    if (!window.materiaAccount?.listCancellations) {
+        if (listEl) listEl.textContent = 'Serviço de cancelamentos indisponível.';
+        return;
+    }
+
+    try {
+        const lista = await window.materiaAccount.listCancellations();
+        const registros = Array.isArray(lista) ? lista : [];
+        if (totalEl) {
+            const n = registros.length;
+            totalEl.textContent = `${n} ${n === 1 ? 'exclusão' : 'exclusões'}`;
+        }
+
+        if (resumoEl) {
+            resumoEl.replaceChildren();
+            const contagem = new Map();
+            registros.forEach((item) => {
+                (Array.isArray(item.motivos) ? item.motivos : []).forEach((m) => {
+                    const chave = String(m || '').trim();
+                    if (chave) contagem.set(chave, (contagem.get(chave) || 0) + 1);
+                });
+            });
+            const ordenados = [...contagem.entries()].sort((a, b) => b[1] - a[1]);
+            if (!ordenados.length) {
+                const vazio = document.createElement('span');
+                vazio.className = 'card-description';
+                vazio.textContent = 'Nenhum cancelamento de conta registrado até o momento.';
+                resumoEl.appendChild(vazio);
+            } else {
+                ordenados.forEach(([motivo, qtd]) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'admin-report-chip';
+                    chip.textContent = `${motivo} (${qtd})`;
+                    resumoEl.appendChild(chip);
+                });
+            }
+        }
+
+        if (!listEl) return;
+        listEl.replaceChildren();
+        if (!registros.length) {
+            const p = document.createElement('p');
+            p.className = 'card-description';
+            p.textContent = 'Nenhuma exclusão de conta registrada.';
+            listEl.appendChild(p);
+            return;
+        }
+
+        registros.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'admin-cancellation-item';
+
+            const top = document.createElement('div');
+            top.className = 'admin-cancellation-top';
+
+            const dataEl = document.createElement('span');
+            dataEl.className = 'admin-cancellation-date';
+            dataEl.textContent = formatarDataHoraBrAdmin(item.deleted_at) || 'Data indisponível';
+
+            const plano = String(item.plano_anterior || 'Grátis');
+            const planoEl = document.createElement('span');
+            planoEl.className = 'admin-cancellation-plan' + (plano !== 'Grátis' ? ' is-paid' : '');
+            planoEl.textContent = `Plano: ${plano}`;
+            top.append(dataEl, planoEl);
+            card.appendChild(top);
+
+            const motivos = Array.isArray(item.motivos) ? item.motivos : [];
+            if (motivos.length) {
+                const chips = document.createElement('div');
+                chips.className = 'admin-report-chips';
+                motivos.forEach((m) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'admin-report-chip';
+                    chip.textContent = String(m);
+                    chips.appendChild(chip);
+                });
+                card.appendChild(chips);
+            }
+
+            if (item.detalhes && String(item.detalhes).trim()) {
+                const comment = document.createElement('p');
+                comment.className = 'admin-report-comment-preview';
+                comment.textContent = `“${String(item.detalhes).trim()}”`;
+                card.appendChild(comment);
+            }
+
+            listEl.appendChild(card);
+        });
+    } catch (error) {
+        console.error('Erro ao carregar cancelamentos de conta:', error);
+        if (listEl) listEl.textContent = error?.message || 'Não foi possível carregar os cancelamentos.';
     }
 }

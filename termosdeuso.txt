@@ -1,0 +1,51 @@
+TERMOS DE USO — PLATAFORMA MATÉRIA
+Última atualização: 13 de dezembro de 2026
+
+Bem-vindo à Matéria (materiaedu.com). Estes Termos de Uso ("Termos") regulam o acesso e a utilização da plataforma educacional digital Matéria, administrada por Guilherme Avila de Campos, residente em Florianópolis/SC ("Administrador" ou "Matéria").
+
+Ao criar uma conta, acessar ou utilizar qualquer funcionalidade da plataforma, você ("Usuário") declara ter lido, compreendido e aceito integralmente estes Termos e a nossa Política de Privacidade. Caso não concorde com qualquer disposição, não utilize a plataforma.
+
+1. Elegibilidade e Cadastro
+1.1. Idade Mínima: A utilização da plataforma Matéria é estritamente restrita a pessoas físicas com 18 (dezoito) anos completos ou mais, plenamente capazes nos termos da legislação civil brasileira. Ao se cadastrar, o Usuário declara expressamente ser maior de 18 anos.
+1.2. Autenticação: O acesso à plataforma é realizado exclusivamente por meio de autenticação via conta Google (Login com Google). O Usuário é o único responsável pela segurança e guarda de suas credenciais de acesso junto ao provedor de autenticação.
+1.3. Uso Pessoal e Intransferível: A conta cadastrada é estritamente individual, pessoal e intransferível. É expressamente proibido compartilhar o acesso com terceiros, revender contas ou realizar acessos simultâneos em múltiplos dispositivos com o intuito de burlar os limites do plano contratado.
+
+2. Objeto e Natureza Educacional (Isenção de Responsabilidade)
+2.1. Ferramenta Complementar: A Matéria é uma plataforma de apoio aos estudos que disponibiliza bancos de questões e simulados voltados à preparação para concursos públicos, residências e certificações (incluindo exames da ANAC e áreas correlatas).
+2.2. Ausência de Vínculo Institucional: A Matéria é uma iniciativa privada e independente, não possuindo qualquer vínculo, patrocínio, autorização ou endosso de bancas examinadoras, instituições de ensino ou órgãos públicos (como a Agência Nacional de Aviação Civil — ANAC).
+2.3. Elaboração de Conteúdo e Não Garantia de Aprovação: As questões, gabaritos e comentários disponíveis na plataforma são elaborados e revisados com base em conteúdos programáticos públicos, podendo contar com o auxílio de ferramentas tecnológicas e Inteligência Artificial em sua estruturação. O uso da plataforma possui caráter estritamente complementar e não garante aprovação, classificação ou desempenho específico em qualquer exame oficial.
+
+3. Planos, Funcionalidades e Regras de Assinatura
+A plataforma oferece modalidades gratuita e pagas, conforme detalhado na página de planos vigente:
+
+3.1. Plano Grátis (R$ 0,00): Concede acesso limitado a simulados mediante sistema de recarga automática de 1 (um) simulado a cada 60 (sessenta) horas, respeitando o teto máximo acumulativo de 2 (dois) simulados disponíveis simultaneamente, além de acesso ao gabarito simples. Não inclui acesso a questões comentadas, histórico de questões ou modo simulado personalizado.
+
+3.2. Plano Mensal (R$ 24,99): Concede acesso ilimitado aos simulados, gabarito, questões comentadas, histórico de questões e modo simulado personalizado pelo período de 31 (trinta e um) dias corridos a partir da confirmação do pagamento.
+
+3.3. Plano Semestral (R$ 99,99): Concede os mesmos benefícios integrais do Plano Mensal pelo período de 183 (cento e oitenta e três) dias corridos a partir da confirmação do pagamento.
+
+3.4. Acúmulo de Dias na Troca ou Renovação de Planos: Caso o Usuário contrate um novo plano pago ou altere sua modalidade enquanto ainda possuir dias ativos de uma assinatura anterior, o novo período contratado (31 ou 183 dias) será somado integralmente aos dias restantes já disponíveis em sua conta, sem perda do saldo anterior.
+3.5. Alteração de Preços: O Administrador reserva-se o direito de reajustar os valores dos planos para novas contratações ou renovações futuras, mediante aviso prévio ao Usuário antes da cobrança do novo ciclo.
+
+4. Pagamentos, Cancelamento e Direito de Arrependimento
+4.1. Processamento de Pagamentos: Os pagamentos são processados de forma segura pelo gateway terceirizado Stripe. O comprovante ou documento fiscal correspondente será encaminhado ao e-mail cadastrado pelo Usuário após a confirmação da transação.
+4.2. Cancelamento sem Multa: O Usuário poderá cancelar a renovação automática de sua assinatura a qualquer momento, diretamente nas configurações da conta ou pelo canal de suporte, sem cobrança de multa ou taxa de cancelamento. Após o cancelamento, o Usuário manterá o acesso integral aos recursos pagos até o encerramento completo dos dias já contratados (31 ou 183 dias).
+4.3. Direito de Arrependimento (Art. 49 do CDC): Em conformidade com o Código de Defesa do Consumidor, o Usuário poderá solicitar o cancelamento e o reembolso integral (100%) do valor pago no prazo de até 7 (sete) dias corridos contados da data da contratação inicial, desde que manifestado dentro desse prazo pelo e-mail suporte@materiaedu.com. Confirmado o estorno, o acesso aos recursos pagos será imediatamente encerrado e a conta retornará ao Plano Grátis.
+
+5. Propriedade Intelectual e Condutas Proibidas
+5.1. Titularidade: Todo o código-fonte, layout, identidade visual, marca "Matéria", organização do banco de dados, textos, questões inéditas e comentários exibidos na plataforma são protegidos pela legislação de direitos autorais e propriedade intelectual, pertencendo exclusivamente ao Administrador ou a seus respectivos licenciantes.
+5.2. Proibições Expressas: É estritamente vedado ao Usuário:
+
+Realizar extração automatizada de dados (web scraping, crawling, bots ou scripts) para copiar questões, gabaritos ou comentários;
+
+Reproduzir, distribuir, comercializar ou disponibilizar publicamente, gratuita ou onerosamente, qualquer conteúdo extraído da plataforma;
+
+Tentar burlar os sistemas de autenticação, limites de simulados gratuitos ou medidas técnicas de segurança da aplicação.
+
+5.3. Penalidades: O descumprimento de qualquer regra destes Termos sujeitará o Usuário à suspensão imediata ou exclusão definitiva da conta, sem direito a reembolso dos dias remanescentes, sem prejuízo das medidas judiciais cabíveis para reparação de perdas e danos.
+
+6. Disponibilidade e Disposições Gerais
+6.1. Disponibilidade: O Administrador emprega boas práticas técnicas para manter a plataforma disponível continuamente, mas não garante funcionamento ininterrupto, podendo realizar manutenções programadas ou emergenciais.
+6.2. Alterações dos Termos: Estes Termos poderão ser atualizados para refletir melhorias na plataforma ou adequações legais. Alterações relevantes serão comunicadas aos Usuários por meio da própria plataforma ou por e-mail.
+6.3. Legislação e Foro: Estes Termos são regidos pelas leis da República Federativa do Brasil. Fica eleito o foro da Comarca de Florianópolis, Estado de Santa Catarina, para dirimir quaisquer controvérsias oriundas deste instrumento, ressalvado o direito do consumidor de optar pelo foro de seu domicílio, nos termos do Código de Defesa do Consumidor.
+6.4. Contato e Identificação: Para dúvidas, solicitações de suporte ou requerimento formal de identificação cadastral completa do Administrador, entre em contato exclusivamente pelo e-mail: suporte@materiaedu.com.

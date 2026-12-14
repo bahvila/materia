@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { sitePath } from '../../lib/sitePaths'
 import { LegacyButton } from '../ui/LegacyButton'
 import { CloseModalButton, ConfirmationModal } from '../ui/LegacyModal'
@@ -205,14 +206,37 @@ export function PaymentModal() {
 }
 
 export function AuthModal() {
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const termsUrl = sitePath('termos.html')
+  const policyUrl = sitePath('privacidade.html')
+
   return (
     <div className="modal-marrom-padrao modal-auth modal-centered">
       <CloseModalButton modalId="modal-auth" />
       <img className="auth-modal-logo" src={sitePath('/assets/logo-materia.png')} alt="Matéria" />
       <h3 className="auth-modal-title">Entrar na Plataforma</h3>
       <p id="aviso-acao-pendente" className="auth-modal-description">Entre para sincronizar simulados, cupons e sua biblioteca.</p>
+      <label className="auth-terms-checkbox" htmlFor="chk-aceite-termos-login">
+        <input
+          id="chk-aceite-termos-login"
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(event) => setAcceptedTerms(event.target.checked)}
+        />
+        <span>
+          Li e aceito os{' '}
+          <a href={termsUrl} target="_blank" rel="noopener noreferrer">Termos de Uso</a>
+          {' '}e a{' '}
+          <a href={policyUrl} target="_blank" rel="noopener noreferrer">Política de Privacidade</a>.
+        </span>
+      </label>
       <div className="auth-modal-actions">
-        <LegacyButton className="auth-action-button google-login-button" onLegacyClick="loginComGoogle">
+        <LegacyButton
+          id="btn-login-google"
+          className="auth-action-button google-login-button"
+          disabled={!acceptedTerms}
+          onLegacyClick="loginComGoogle"
+        >
           <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="" aria-hidden="true" />
           <span>Continuar com o Google</span>
         </LegacyButton>
@@ -232,6 +256,7 @@ export function ProfileModal() {
       <input id="input-profile-name" className="profile-name-input" type="text" maxLength="60" autoComplete="name" />
       <p id="profile-email" className="profile-email" />
       <LegacyButton className="profile-save-button" onLegacyClick="salvarPerfilUsuario">Salvar alterações</LegacyButton>
+      <LegacyButton id="btn-solicitar-exclusao-conta" className="profile-delete-link" onLegacyClick="abrirFluxoExclusaoConta">Solicitar exclusão da conta</LegacyButton>
     </div>
   )
 }

@@ -147,7 +147,7 @@ function buildSimuladoHtml(templateHtml, simulado, { origin, basePath, supabaseU
         ${topicosHtml}
         ${depoimentosHtml}
         <p>Ative o JavaScript para responder à questão de teste e iniciar o simulado.</p>
-        <a href="${escapeHtml(`${basePath}privacidade.html`)}">Privacidade e cookies</a>
+        <a href="${escapeHtml(`${basePath}privacidade.html`)}">Política de Privacidade</a> · <a href="${escapeHtml(`${basePath}termos.html`)}">Termos de Uso</a>
       </main>`
 
   return templateHtml

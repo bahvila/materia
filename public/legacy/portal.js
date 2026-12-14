@@ -431,6 +431,22 @@
                     };
                     await docRef.set(perfilFirestore);
                 }
+
+                try {
+                    const pendenteRaw = localStorage.getItem(CHAVE_ACEITE_TERMOS_PENDENTE);
+                    if (pendenteRaw) {
+                        const pendente = JSON.parse(pendenteRaw);
+                        if (pendente?.termsVersion && perfilFirestore.termsVersion !== pendente.termsVersion) {
+                            await atualizarDadosUsuarioNoFirestore({
+                                termsVersion: pendente.termsVersion,
+                                termsAcceptedAt: pendente.termsAcceptedAt || new Date().toISOString(),
+                            });
+                        }
+                        localStorage.removeItem(CHAVE_ACEITE_TERMOS_PENDENTE);
+                    }
+                } catch (_) {
+                    // Ignora indisponibilidade de storage local.
+                }
             } catch (e) {
                 console.error("Erro ao sincronizar perfil com Supabase:", e);
             }
@@ -525,7 +541,24 @@
             }
         }
 
+        const VERSAO_TERMOS_ATUAL = '2026-12-13';
+        const CHAVE_ACEITE_TERMOS_PENDENTE = 'materia.pending-terms-acceptance';
+
         function loginComGoogle() {
+            const chkTermos = document.getElementById('chk-aceite-termos-login');
+            if (chkTermos && !chkTermos.checked) {
+                mostrarToast('warning', 'Para entrar, marque que você leu e aceita os Termos de Uso e a Política de Privacidade.', { title: 'Aceite obrigatório' });
+                chkTermos.focus();
+                return;
+            }
+            try {
+                localStorage.setItem(CHAVE_ACEITE_TERMOS_PENDENTE, JSON.stringify({
+                    termsVersion: VERSAO_TERMOS_ATUAL,
+                    termsAcceptedAt: new Date().toISOString(),
+                }));
+            } catch (_) {
+                // Storage indisponível não impede o login.
+            }
             auth.signInWithPopup(provider).then(() => {
                 fecharModal('modal-auth');
                 mostrarToast('success', 'Sua conta Google foi conectada e seus dados serão sincronizados.', { title: 'Login realizado' });
@@ -588,8 +621,10 @@
             document.getElementById('popover-usuario')?.classList.remove('active');
             const input = document.getElementById('input-profile-name');
             const email = document.getElementById('profile-email');
+            const btnExcluir = document.getElementById('btn-solicitar-exclusao-conta');
             if (input) input.value = perfilFirestore.nome || usuarioAtual?.nome || '';
             if (email) email.innerText = perfilFirestore.email || usuarioAtual?.email || '';
+            if (btnExcluir) btnExcluir.hidden = usuarioEhAdmin();
             abrirModal('modal-profile');
             window.setTimeout(() => input?.focus(), 50);
         }
@@ -617,6 +652,111 @@
         function abrirPlanoUsuario() {
             document.getElementById('popover-usuario')?.classList.remove('active');
             abrirModal('modal-premium');
+        }
+
+        let excluindoContaAtual = false;
+
+        async function abrirFluxoExclusaoConta() {
+            if (!usuarioAtual) return;
+            if (usuarioEhAdmin()) {
+                mostrarToast('warning', 'Contas administrativas não podem ser excluídas diretamente pelo portal.', { title: 'Ação indisponível' });
+                return;
+            }
+            fecharModal('modal-profile');
+            const continuar = await confirmarAcao({
+                title: 'Excluir conta permanentemente?',
+                message: 'A exclusão da sua conta é permanente e não pode ser desfeita. Você perderá seus simulados salvos, histórico de questões, cupons e qualquer assinatura ativa será cancelada imediatamente.',
+                confirmLabel: 'Continuar',
+                cancelLabel: 'Cancelar',
+            });
+            if (!continuar) return;
+
+            document.querySelectorAll('#lista-motivos-exclusao input[name="motivo-exclusao"]').forEach(el => {
+                el.checked = false;
+            });
+            const boxOutro = document.getElementById('box-outro-motivo-exclusao');
+            const txtOutro = document.getElementById('textarea-outro-motivo-exclusao');
+            if (boxOutro) boxOutro.hidden = true;
+            if (txtOutro) txtOutro.value = '';
+            const btnConfirmar = document.getElementById('btn-confirmar-excluir-conta');
+            if (btnConfirmar) {
+                btnConfirmar.disabled = false;
+                btnConfirmar.textContent = 'Excluir conta';
+            }
+            abrirModal('modal-excluir-conta');
+        }
+
+        function alternarCampoOutroMotivoExclusao() {
+            const chkOutro = document.getElementById('chk-outro-motivo-exclusao');
+            const boxOutro = document.getElementById('box-outro-motivo-exclusao');
+            const txtOutro = document.getElementById('textarea-outro-motivo-exclusao');
+            if (!chkOutro || !boxOutro) return;
+            const marcado = chkOutro.checked;
+            boxOutro.hidden = !marcado;
+            if (marcado) {
+                window.setTimeout(() => txtOutro?.focus(), 40);
+            } else if (txtOutro) {
+                txtOutro.value = '';
+            }
+        }
+
+        function fecharModalExcluirConta() {
+            if (excluindoContaAtual) return;
+            fecharModal('modal-excluir-conta');
+        }
+
+        async function confirmarExclusaoConta() {
+            if (excluindoContaAtual || !usuarioAtual) return;
+            if (!window.materiaAccount?.deleteAccount) {
+                mostrarToast('error', 'Serviço de exclusão de conta indisponível no momento.', { title: 'Erro' });
+                return;
+            }
+            const motivos = Array.from(
+                document.querySelectorAll('#lista-motivos-exclusao input[name="motivo-exclusao"]:checked')
+            ).map(el => el.value);
+            const detalhes = (document.getElementById('textarea-outro-motivo-exclusao')?.value || '').trim();
+
+            if (!motivos.length && !detalhes) {
+                mostrarToast('warning', 'Selecione pelo menos um motivo antes de confirmar a exclusão.', { title: 'Motivo obrigatório' });
+                return;
+            }
+
+            const btnConfirmar = document.getElementById('btn-confirmar-excluir-conta');
+            excluindoContaAtual = true;
+            if (btnConfirmar) {
+                btnConfirmar.disabled = true;
+                btnConfirmar.textContent = 'Excluindo...';
+            }
+
+            try {
+                const uidExcluido = usuarioAtual.uid;
+                await window.materiaAccount.deleteAccount({ motivos, detalhes });
+                limparEstadoMemoriaSimuladoEmAndamento();
+                limparSimuladoEmAndamentoLocal(uidExcluido);
+                fecharModal('modal-excluir-conta');
+                try {
+                    await auth.signOut();
+                } catch (_) { /* sessão já invalidada no servidor */ }
+                mudarSeparador('inicio');
+                mostrarToast(
+                    'info',
+                    'Sua conta foi excluída permanentemente. Agradecemos pelo tempo conosco e pelo seu feedback.',
+                    { title: 'Conta excluída', duration: 8000 }
+                );
+            } catch (error) {
+                console.error('Erro ao excluir conta:', error);
+                mostrarToast(
+                    'error',
+                    error?.message || 'Não foi possível excluir sua conta agora. Tente novamente.',
+                    { title: 'Erro ao excluir conta' }
+                );
+            } finally {
+                excluindoContaAtual = false;
+                if (btnConfirmar) {
+                    btnConfirmar.disabled = false;
+                    btnConfirmar.textContent = 'Excluir conta';
+                }
+            }
         }
 
         function logout() {

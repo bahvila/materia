@@ -19,6 +19,7 @@
     <button class="admin-nav-button" data-admin-section="tags" onclick="navegarAdmin('tags')">Tags</button>
     <button class="admin-nav-button" data-admin-section="reportadas" onclick="navegarAdmin('reportadas')">Questões reportadas <span id="badge-admin-reportadas" class="admin-nav-badge" hidden>0</span></button>
     <button class="admin-nav-button" data-admin-section="manutencao" onclick="navegarAdmin('manutencao')">Manutenção <span id="badge-admin-manutencao" class="admin-nav-badge" hidden>ON</span></button>
+    <button class="admin-nav-button" data-admin-section="cancelamentos" onclick="navegarAdmin('cancelamentos')">Cancelamentos</button>
   </nav>
 
   <main>
@@ -443,6 +444,31 @@
           </div>
         </article>
       </div>
+    </section>
+    <section id="admin-page-cancelamentos" class="admin-page">
+      <div class="admin-page-heading">
+        <div>
+          <p>Retenção e feedback</p>
+          <h2>Cancelamentos de conta</h2>
+          <span>Acompanhe as exclusões de conta solicitadas pelos estudantes, os motivos marcados e os comentários enviados.</span>
+        </div>
+        <button type="button" class="admin-secondary-button" onclick="carregarCancelamentosAdmin()">Atualizar</button>
+      </div>
+
+      <article class="card-admin">
+        <div class="card-heading-row">
+          <div><p>Resumo</p><h3>Principais motivos</h3></div>
+          <span id="adm-canc-total" class="admin-reports-counter">0 exclusões</span>
+        </div>
+        <div id="adm-canc-resumo-motivos" class="admin-report-reasons-box"></div>
+      </article>
+
+      <article class="card-admin">
+        <div class="card-heading-row">
+          <div><p>Histórico</p><h3>Registro de exclusões</h3></div>
+        </div>
+        <div id="lista-admin-cancelamentos" class="admin-record-list admin-cancellations-list">Carregando...</div>
+      </article>
     </section>
   </main>
 </div>

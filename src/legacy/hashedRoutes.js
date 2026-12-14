@@ -15,6 +15,7 @@ const hashes = {
   "/administrador/tags": "d14eedf037c01e95bdfd97ca902eee6b08aabf9bcbd340ecfb72151f202f8347",
   "/administrador/reportadas": "9e4a7c2b1f8d3e6a5b0c4d9e2f1a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a",
   "/administrador/manutencao": "5f6e7d8c9b0a1f2e3d4c5b6a79887766554433221100ffeeddccbbaa99887766",
+  "/administrador/cancelamentos": "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
   "/admin": "419a772b9a350cef8e3bd345492b930f39ba25b603727a8febf56043123237f6",
   "/admin?section=apostilas": "bfe990ac920aed25740b0a8afd395987a1a84953d4ea11c4f689543b7ffaead5",
   "/admin?section=simulados": "8b9ad45091d762dbe1afcd65a9cb083628550767b564b6173d6d61c320ca03ab",
@@ -22,7 +23,8 @@ const hashes = {
   "/admin?section=cupons": "2c2c091e876f63e8ef0c677ac4c3661081a0eeee0530e9ff5f0021d27ca2954a",
   "/admin?section=tags": "2633add16b8c3e2fa77df6e590adfc2955f2a5e9a9a07925cab689d92a3fda63",
   "/admin?section=reportadas": "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b",
-  "/admin?section=manutencao": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+  "/admin?section=manutencao": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+  "/admin?section=cancelamentos": "8f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a190"
 }
 
 export function routeUrl(path) {

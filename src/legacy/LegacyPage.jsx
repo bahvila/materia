@@ -53,6 +53,7 @@ export function LegacyPage({ page }) {
         const html = (await response.text())
           .replaceAll('"/assets/', `"${sitePath('assets/')}`)
           .replaceAll('"/privacidade.html"', `"${sitePath('privacidade.html')}"`)
+          .replaceAll('"/termos.html"', `"${sitePath('termos.html')}"`)
         if (!active) return
 
         stylesheet = document.createElement('link')
