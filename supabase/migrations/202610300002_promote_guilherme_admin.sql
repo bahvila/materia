@@ -12,7 +12,8 @@ begin
   limit 1;
 
   if target_user_id is null then
-    raise exception 'Usuário não encontrado no Supabase Auth: userguilhermeavila05@gmail.com';
+    raise notice 'Usuário ainda não cadastrado no Supabase Auth: userguilhermeavila05@gmail.com (será promovido após o primeiro login).';
+    return;
   end if;
 
   insert into public.profiles (

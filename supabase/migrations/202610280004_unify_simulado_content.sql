@@ -69,7 +69,7 @@ where exists (
 end
 $migration$;
 
-alter table public.attempt_answers
+alter table if exists public.attempt_answers
   drop constraint if exists attempt_answers_question_id_fkey,
   drop constraint if exists attempt_answers_selected_option_id_fkey;
 
