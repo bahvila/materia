@@ -27,11 +27,32 @@ const hashes = {
   "/admin?section=cancelamentos": "8f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a190"
 }
 
+const cleanPaths = {
+  "/inicio": "",
+  "/simulado": "simulado",
+  "/simulados": "simulado",
+  "/historico": "historico",
+  "/premium": "premium",
+  "/biblioteca": "biblioteca",
+  "/apostila": "apostila",
+  "/administrador/apostilas": "administrador/apostilas",
+  "/administrador/simulados": "administrador/simulados",
+  "/administrador/pagina": "administrador/pagina",
+  "/administrador/cupons": "administrador/cupons",
+  "/administrador/tags": "administrador/tags",
+  "/administrador/reportadas": "administrador/reportadas",
+  "/administrador/manutencao": "administrador/manutencao",
+  "/administrador/cancelamentos": "administrador/cancelamentos",
+}
+
 export function routeUrl(path) {
   const simulado = path.match(/^\/simulado\/([^/?#]+)\/?$/)
   if (simulado) return `${siteBase}simulado/${encodeURIComponent(decodeURIComponent(simulado[1]))}`
   const reader = path.match(/^\/apostila#leitor\/([a-f0-9]{64})$/)
   if (reader) return siteBase + '#' + reader[1]
+  if (Object.prototype.hasOwnProperty.call(cleanPaths, path)) {
+    return `${siteBase}${cleanPaths[path]}`
+  }
   return siteBase + '#' + (hashes[path] || hashes['/inicio'])
 }
 

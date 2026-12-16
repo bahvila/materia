@@ -374,7 +374,11 @@
             [...document.getElementById('adm-sim-tags').options].forEach(option => { option.selected = false; });
             document.getElementById('adm-sim-id').value = '';
             document.getElementById('adm-sim-titulo').value = '';
-            document.getElementById('adm-sim-slug').value = '';
+            const slugInput = document.getElementById('adm-sim-slug');
+            if (slugInput) {
+                slugInput.value = '';
+                slugInput.dataset.manual = '';
+            }
             document.getElementById('adm-sim-desc').value = '';
             document.getElementById('adm-sim-capa').value = '';
             document.getElementById('adm-sim-qtd').value = '0';
@@ -388,10 +392,19 @@
             document.getElementById('adm-sim-titulo').focus();
         }
 
-        document.getElementById('adm-sim-titulo')?.addEventListener('input', event => {
-            if (!document.getElementById('adm-sim-id').value) {
-                document.getElementById('adm-sim-slug').value = gerarSlug(event.target.value);
-            }
+        function atualizarSugestaoSlugSimulado() {
+            const id = document.getElementById('adm-sim-id')?.value;
+            const slugInput = document.getElementById('adm-sim-slug');
+            if (!slugInput || id || slugInput.dataset.manual === 'true') return;
+            const titulo = document.getElementById('adm-sim-titulo')?.value.trim() || '';
+            const desc = document.getElementById('adm-sim-desc')?.value.trim() || '';
+            slugInput.value = gerarSlug([titulo, desc].filter(Boolean).join(' '));
+        }
+
+        document.getElementById('adm-sim-titulo')?.addEventListener('input', atualizarSugestaoSlugSimulado);
+        document.getElementById('adm-sim-desc')?.addEventListener('input', atualizarSugestaoSlugSimulado);
+        document.getElementById('adm-sim-slug')?.addEventListener('input', event => {
+            event.target.dataset.manual = event.target.value.trim() ? 'true' : '';
         });
 
         async function salvarConfigSimulado() {
@@ -406,9 +419,10 @@
             ])) return;
             const id = document.getElementById('adm-sim-id').value;
             const titulo = document.getElementById('adm-sim-titulo').value.trim();
-            const slug = id ? document.getElementById('adm-sim-slug').value
-                : [gerarSlug(titulo), crypto.randomUUID().slice(0, 8)].filter(Boolean).join('-');
-            if (!titulo || !slug) return mostrarToast('warning', 'Informe o título do simulado.', { title: 'Título obrigatório' });
+            const descricao = document.getElementById('adm-sim-desc').value.trim();
+            const slug = gerarSlug(document.getElementById('adm-sim-slug').value)
+                || gerarSlug([titulo, descricao].filter(Boolean).join(' '));
+            if (!titulo || !slug) return mostrarToast('warning', 'Informe o título e o link (slug) do simulado.', { title: 'Campos obrigatórios' });
 
             const incluirModoPersonalizado = document.getElementById('adm-sim-modo-personalizado')?.checked !== false;
             const textoModoProva = (document.getElementById('adm-sim-texto-prova')?.value || '').trim();
@@ -439,7 +453,12 @@
                 ? window.supabase.from('simulados').update(row).eq('id', id).select('id').single()
                 : window.supabase.from('simulados').insert(row).select('id').single();
             const { data, error } = await query;
-            if (error) return mostrarToast('error', error.message, { title: 'Erro ao salvar simulado' });
+            if (error) {
+                const msg = error.code === '23505'
+                    ? 'Já existe outro simulado usando esse link (slug). Escolha outro identificador.'
+                    : error.message;
+                return mostrarToast('error', msg, { title: 'Erro ao salvar simulado' });
+            }
             configuracaoSimulado = novaConfiguracao;
             if (questionBankId) bancoQuestoesLegado = [];
             document.getElementById('adm-sim-id').value = data.id;
@@ -474,7 +493,11 @@
             await carregarTagsFormularioAdmin('simulado', data.tags || []);
             document.getElementById('adm-sim-id').value = data.id;
             document.getElementById('adm-sim-titulo').value = data.titulo;
-            document.getElementById('adm-sim-slug').value = data.slug;
+            const slugInput = document.getElementById('adm-sim-slug');
+            if (slugInput) {
+                slugInput.value = data.slug || '';
+                slugInput.dataset.manual = data.slug ? 'true' : '';
+            }
             document.getElementById('adm-sim-desc').value = data.descricao || '';
             document.getElementById('adm-sim-capa').value = data.imagem_path || '';
             document.getElementById('adm-sim-qtd').value = (data.questoes || []).length;

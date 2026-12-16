@@ -1,5 +1,4 @@
 import { currentRoute, routeUrl } from './hashedRoutes'
-import { siteBase } from '../lib/sitePaths'
 
 export const portalRoutes = {
   inicio: '/inicio',
@@ -32,7 +31,7 @@ export function simuladoSlugFromPath(pathname = currentRoute()) {
 export function sectionFromPath(pathname = currentRoute()) {
   const path = pathname.split('#')[0].replace(/\/+$/, '') || '/'
   const acceptedRoutes = {
-    '/': 'simulados',
+    '/': 'inicio',
     '/inicio': 'inicio',
     '/simulado': 'simulados',
     '/simulados': 'simulados',
@@ -99,7 +98,7 @@ export function navigatePortal(section, { container = document, historyMode = 'p
     : portalRoutes[target]
   const readerRoute = currentRoute()
   const path = historyMode === 'none' && target === 'apostila' && readerRoute.includes('#leitor/') ? readerRoute : destinationPath
-  const url = new URL(path === '/simulados' ? siteBase : routeUrl(path), window.location.origin)
+  const url = new URL(routeUrl(path), window.location.origin)
   if (historyMode === 'none') url.search = window.location.search
   const destination = url.pathname + url.search + url.hash
   if (requestedTarget !== target && window.portalAdminAuthorized === undefined) {
