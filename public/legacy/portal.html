@@ -184,12 +184,11 @@
             
             <!-- VISTA 1: LOBBY PRINCIPAL -->
             <div id="sim-view-lobby" class="view-simulado active">
-                <div class="catalog-layout">
-                    <aside class="catalog-sidebar" aria-label="Tags dos meus simulados"><div id="catalog-tags-salvos" class="catalog-tags"></div></aside>
+                <div class="catalog-layout catalog-layout--no-sidebar">
                     <div class="catalog-main">
                         <div id="lobby-maintenance-notice" class="lobby-maintenance-banner" role="status" hidden></div>
                         <h1>Meus simulados</h1>
-                        <p>Pratique para a ANAC com simulados online por assunto, gabarito comentado e histórico de desempenho.</p>
+                        <p>Pratique com os simulados online dos concursos e provas mais concorridos do Brasil, adicione simulados e bom estudo!</p>
                         <div class="lobby-search-row">
                             <input type="search" id="input-busca-simulados-salvos" class="catalog-search" aria-label="Pesquisar meus simulados" placeholder="Pesquise nos seus simulados..." oninput="renderizarSimuladosSalvosNoLobby()">
                         </div>
@@ -210,9 +209,13 @@
                 <div class="catalog-layout">
                     <aside class="catalog-sidebar" aria-label="Tags"><div id="catalog-tags-simulados" class="catalog-tags"></div></aside>
                     <div class="catalog-main">
-                        <div class="catalog-toolbar">
-                            <input type="search" id="input-busca-catalogo-simulado" class="catalog-search" aria-label="Pesquisar simulados" placeholder="Pesquise por matéria, assunto ou disciplina..." oninput="renderizarListaSimulados()">
-                            <div class="catalog-actions"><button onclick="voltarParaLobbySimulado()">Meus simulados</button></div>
+                        <h1>Novo simulado</h1>
+                        <p>Adicione simulados para começar os estudos! Pesquise por matéria, concurso, prova, disciplina, ou use o filtro...</p>
+                        <div class="lobby-search-row">
+                            <input type="search" id="input-busca-catalogo-simulado" class="catalog-search" aria-label="Pesquisar simulados" placeholder="Pesquise por matéria, concurso, prova ou disciplina..." oninput="renderizarListaSimulados()">
+                        </div>
+                        <div class="lobby-actions-row">
+                            <button type="button" class="btn-novo-simulado-lobby" onclick="voltarParaLobbySimulado()">Meus simulados</button>
                         </div>
                         <div id="grid-catalogo-simulados" class="catalog-grid"></div>
                     </div>

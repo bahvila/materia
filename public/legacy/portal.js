@@ -1143,11 +1143,14 @@ let aguardandoEscolherApostilaParaCupom = false;
             const container = document.getElementById(id);
             if (!container) return;
             container.replaceChildren();
-            ['', ...new Set(tags.filter(Boolean))].forEach(tag => {
+            const unicasOrdenadas = [...new Set(tags.filter(Boolean))].sort((a, b) =>
+                String(a).localeCompare(String(b), 'pt-BR', { sensitivity: 'base', numeric: true })
+            );
+            ['', ...unicasOrdenadas].forEach(tag => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'catalog-tag';
-                button.textContent = tag || 'Todas os filtros';
+                button.textContent = tag || 'Todos os filtros';
                 button.setAttribute('aria-pressed', String(tag === selecionada));
                 button.onclick = () => selecionar(tag);
                 container.appendChild(button);
@@ -2625,7 +2628,6 @@ let aguardandoEscolherApostilaParaCupom = false;
                         await db.collection('usuarios').doc(usuarioAtual.uid).set({ simuladosAdicionados }, { merge: true });
                         perfilFirestore.simuladosAdicionados = simuladosAdicionados;
                         if (adicionarTodosDoConjunto) {
-                            filtroSimuladoSalvoAtivo = '';
                             const buscaSalvos = document.getElementById('input-busca-simulados-salvos');
                             if (buscaSalvos) buscaSalvos.value = '';
                         }
@@ -2689,16 +2691,14 @@ let aguardandoEscolherApostilaParaCupom = false;
             }
         }
 
-        let filtroSimuladoSalvoAtivo = '';
         function renderizarSimuladosSalvosNoLobby() {
             const container = document.getElementById('container-simulado-criado');
             if (!container) return;
 
             const todos = perfilFirestore.simuladosAdicionados || [];
             const tagsDoSalvo = sim => tagsCatalogo(listaSimuladosDisponiveis.find(item => item.id === sim.id) || {}, sim.area || extrairAreaAssunto(sim.nome).area);
-            renderizarTagsCatalogo('catalog-tags-salvos', todos.flatMap(tagsDoSalvo), filtroSimuladoSalvoAtivo, tag => { filtroSimuladoSalvoAtivo = tag; renderizarSimuladosSalvosNoLobby(); });
             const termo = textoCatalogo(document.getElementById('input-busca-simulados-salvos')?.value);
-            const salvos = todos.filter(sim => (!filtroSimuladoSalvoAtivo || tagsDoSalvo(sim).includes(filtroSimuladoSalvoAtivo)) && textoCatalogo([sim.nome, sim.area, sim.assunto, ...tagsDoSalvo(sim)].join(' ')).includes(termo));
+            const salvos = todos.filter(sim => textoCatalogo([sim.nome, sim.area, sim.assunto, ...tagsDoSalvo(sim)].join(' ')).includes(termo));
             if (salvos.length === 0) {
                 container.innerHTML = '<p class="catalog-empty">' + (todos.length ? 'Nenhum simulado encontrado para esta busca.' : 'Você ainda não adicionou simulados. Clique em Novo simulado + para escolher.') + '</p>';
                 return;

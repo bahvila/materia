@@ -1623,6 +1623,13 @@ header { gap: 18px; }
     flex: 1;
 }
 #simulados .catalog-layout { grid-template-columns: 233px minmax(0, 1fr); gap: 0; flex: 1; }
+#simulados .catalog-layout.catalog-layout--no-sidebar { grid-template-columns: minmax(0, 1fr); }
+#simulados .catalog-layout.catalog-layout--no-sidebar .catalog-main {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 30px 28px 32px;
+}
 #simulados .catalog-sidebar { align-self: stretch; padding: 36px 7px 24px 24px; border-right: 1px solid #a69890; background: transparent; }
 #simulados .catalog-tags { position: sticky; top: 100px; max-height: calc(100dvh - 110px); gap: 10px; padding-right: 46px; }
 #simulados .catalog-tag { min-height: 42px; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
@@ -1691,7 +1698,8 @@ header { gap: 18px; }
         font-size: 12.5px;
         white-space: nowrap;
     }
-    #simulados .catalog-main {
+    #simulados .catalog-main,
+    #simulados .catalog-layout.catalog-layout--no-sidebar .catalog-main {
         padding: 18px 14px 28px;
     }
     #simulados .catalog-main h1 {
