@@ -514,6 +514,13 @@
                 document.querySelector('.admin-filters')?.setAttribute('open', '');
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (_) {
+                    // Ignora se estiver em origem diferente.
+                }
+            }
         }
 
         function renderizarListaBancosAdmin() {
